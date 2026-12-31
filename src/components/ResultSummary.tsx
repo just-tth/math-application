@@ -1,0 +1,230 @@
+import {
+  Award,
+  CheckCircle2,
+  Clock,
+  FileSearch,
+  RotateCcw,
+  TimerOff,
+  Upload,
+} from 'lucide-react';
+import type { GradingResult } from '../types/exam';
+import { formatClock } from './ExamSidebar';
+
+interface ResultSummaryProps {
+  result: GradingResult;
+  elapsedSeconds: number;
+  wasAutoSubmitted: boolean;
+  onViewDetails: () => void;
+  onRetryExam: () => void;
+  onNewUpload: () => void;
+}
+
+export function ResultSummary({
+  result,
+  elapsedSeconds,
+  wasAutoSubmitted,
+  onViewDetails,
+  onRetryExam,
+  onNewUpload,
+}: ResultSummaryProps) {
+  const accuracyPercent =
+    result.totalMax > 0
+      ? Math.round((result.totalEarned / result.totalMax) * 100)
+      : 0;
+
+  const gradeBadge = (() => {
+    if (result.totalEarned >= 8.5) {
+      return {
+        label: 'Xuất sắc',
+        cls: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-500/30',
+      };
+    }
+    if (result.totalEarned >= 7.0) {
+      return {
+        label: 'Khá tốt',
+        cls: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-500/30',
+      };
+    }
+    if (result.totalEarned >= 5.0) {
+      return {
+        label: 'Đạt yêu cầu',
+        cls: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-500/30',
+      };
+    }
+    return {
+      label: 'Cần ôn tập thêm',
+      cls: 'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-500/30',
+    };
+  })();
+
+  return (
+    <section
+      id="result-summary"
+      aria-label="Kết quả bài thi"
+      className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7 dark:border-slate-800 dark:bg-slate-900"
+    >
+      {/* Top Hero */}
+      <div className="flex flex-col gap-5 border-b border-slate-100 pb-6 md:flex-row md:items-center md:justify-between dark:border-slate-800">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+              <Award className="h-3.5 w-3.5" aria-hidden="true" />
+              Đã hoàn thành bài thi
+            </span>
+            <span
+              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${gradeBadge.cls}`}
+            >
+              {gradeBadge.label}
+            </span>
+            {wasAutoSubmitted && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-950/50 dark:text-amber-300">
+                <TimerOff className="h-3.5 w-3.5" aria-hidden="true" />
+                Tự động nộp khi hết giờ
+              </span>
+            )}
+          </div>
+
+          <div className="mt-3 flex items-baseline gap-2">
+            <span className="font-mono text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl dark:text-white">
+              {result.totalEarned.toFixed(2)}
+            </span>
+            <span className="font-mono text-lg font-semibold text-slate-400 sm:text-xl dark:text-slate-500">
+              / {result.totalMax.toFixed(2)} điểm
+            </span>
+          </div>
+        </div>
+
+        {/* Metrics Summary */}
+        <div className="grid grid-cols-2 gap-3 sm:min-w-[280px]">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              Thời gian làm
+            </div>
+            <p className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums dark:text-white">
+              {formatClock(elapsedSeconds)}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Đã trả lời
+            </div>
+            <p className="mt-1 font-mono text-lg font-bold text-slate-900 dark:text-white">
+              {result.answeredCount}/{result.totalQuestions}
+              <span className="ml-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                câu
+              </span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Accuracy progress bar */}
+      <div className="mt-5">
+        <div className="flex items-center justify-between text-xs font-semibold">
+          <span className="text-slate-600 dark:text-slate-300">
+            Tỉ lệ điểm đạt được
+          </span>
+          <span className="font-mono text-blue-700 dark:text-blue-400">
+            {accuracyPercent}%
+          </span>
+        </div>
+        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+          <div
+            className="h-full rounded-full bg-blue-600 transition-all duration-500 dark:bg-blue-500"
+            style={{ width: `${accuracyPercent}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Part-by-Part Breakdown */}
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {result.partBreakdown.map((part) => {
+          const pct =
+            part.max > 0 ? Math.round((part.earned / part.max) * 100) : 0;
+          return (
+            <div
+              key={part.part}
+              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold tracking-wide text-blue-700 uppercase dark:text-blue-400">
+                    Phần {part.roman}
+                  </span>
+                  <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
+                    {part.earned.toFixed(2)} / {part.max.toFixed(2)}đ
+                  </span>
+                </div>
+                <p className="mt-1 line-clamp-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+                  {part.title.replace(/^Phần\s+[IVX]+\.\s*/i, '')}
+                </p>
+              </div>
+
+              <div className="mt-3">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                  <div
+                    className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium">
+                  <span className="text-emerald-700 dark:text-emerald-400">
+                    {part.correctCount} đúng
+                  </span>
+                  {part.partialCount > 0 && (
+                    <span className="text-amber-700 dark:text-amber-400">
+                      · {part.partialCount} một phần
+                    </span>
+                  )}
+                  {part.incorrectCount > 0 && (
+                    <span className="text-rose-700 dark:text-rose-400">
+                      · {part.incorrectCount} sai
+                    </span>
+                  )}
+                  {part.unansweredCount > 0 && (
+                    <span className="text-slate-500 dark:text-slate-400">
+                      · {part.unansweredCount} trống
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Action Buttons */}
+      <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-5 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={onViewDetails}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:bg-blue-600 dark:hover:bg-blue-500 dark:focus-visible:ring-blue-400 dark:focus-visible:ring-offset-slate-900"
+        >
+          <FileSearch className="h-4 w-4" aria-hidden="true" />
+          Xem chi tiết từng câu
+        </button>
+
+        <button
+          type="button"
+          onClick={onRetryExam}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+          Làm lại đề này
+        </button>
+
+        <button
+          type="button"
+          onClick={onNewUpload}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        >
+          <Upload className="h-4 w-4" aria-hidden="true" />
+          Nạp bộ đề mới
+        </button>
+      </div>
+    </section>
+  );
+}
