@@ -1,25 +1,41 @@
 import type { Exam, ExamType, UploadedFileInfo } from '../types/exam';
 import {
+  THPT_CATALOG,
   THPT_EXAM_01,
   THPT_EXAM_02,
   THPT_EXAM_03,
+  THPT_EXAM_04,
+  THPT_EXAM_05,
   THPT_EXAM_BANK,
-} from './bank/thpt';
+  type CatalogItem,
+  type ExamCatalog,
+} from '../../kho-de/toan-thpt';
 import {
+  TSA_CATALOG,
   TSA_EXAM_01,
   TSA_EXAM_02,
   TSA_EXAM_03,
+  TSA_EXAM_04,
+  TSA_EXAM_05,
   TSA_EXAM_BANK,
-} from './bank/tsa';
+} from '../../kho-de/toan-tsa-hust';
+
+export type { CatalogItem, ExamCatalog };
 
 export {
+  THPT_CATALOG,
   THPT_EXAM_01,
   THPT_EXAM_02,
   THPT_EXAM_03,
+  THPT_EXAM_04,
+  THPT_EXAM_05,
   THPT_EXAM_BANK,
+  TSA_CATALOG,
   TSA_EXAM_01,
   TSA_EXAM_02,
   TSA_EXAM_03,
+  TSA_EXAM_04,
+  TSA_EXAM_05,
   TSA_EXAM_BANK,
 };
 
@@ -34,6 +50,11 @@ export const EXAMS_BY_TYPE: Record<ExamType, Exam> = {
 export const EXAM_BANKS_BY_TYPE: Record<ExamType, Exam[]> = {
   thpt: THPT_EXAM_BANK,
   tsa: TSA_EXAM_BANK,
+};
+
+export const CATALOGS_BY_TYPE: Record<ExamType, ExamCatalog> = {
+  thpt: THPT_CATALOG,
+  tsa: TSA_CATALOG,
 };
 
 export const ALL_BANK_EXAMS: Exam[] = [...THPT_EXAM_BANK, ...TSA_EXAM_BANK];

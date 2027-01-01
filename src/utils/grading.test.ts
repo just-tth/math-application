@@ -2,13 +2,17 @@ import katex from 'katex';
 import { describe, expect, it } from 'vitest';
 import {
   ALL_BANK_EXAMS,
+  CATALOGS_BY_TYPE,
   EXAMS_BY_TYPE,
   EXAM_BANKS_BY_TYPE,
   SAMPLE_FILES_BY_TYPE,
+  THPT_CATALOG,
   THPT_EXAM,
   THPT_EXAM_BANK,
+  TSA_CATALOG,
   TSA_EXAM,
   TSA_EXAM_02,
+  TSA_EXAM_04,
   TSA_EXAM_BANK,
   getBankExamById,
 } from '../data/exams';
@@ -133,11 +137,19 @@ function assertAllLatexValid(exam: Exam, minFormulas: number): number {
   return formulaCount;
 }
 
-describe('Exam Registry & 6-Exam Bank Integrity (186 Real Questions)', () => {
-  it('registers all 3 THPT and 3 TSA real exams with lookup helpers and sample files', () => {
-    expect(THPT_EXAM_BANK).toHaveLength(3);
-    expect(TSA_EXAM_BANK).toHaveLength(3);
-    expect(ALL_BANK_EXAMS).toHaveLength(6);
+describe('Exam Registry & 10-Exam Kho De Integrity (310 Real Questions + 100 Cataloged Sets)', () => {
+  it('registers all 5 THPT and 5 TSA real exams plus 50+50 Day Them catalogs', () => {
+    expect(THPT_EXAM_BANK).toHaveLength(5);
+    expect(TSA_EXAM_BANK).toHaveLength(5);
+    expect(ALL_BANK_EXAMS).toHaveLength(10);
+    expect(THPT_CATALOG.totalSets).toBe(50);
+    expect(THPT_CATALOG.readySets).toBe(5);
+    expect(THPT_CATALOG.items).toHaveLength(50);
+    expect(TSA_CATALOG.totalSets).toBe(50);
+    expect(TSA_CATALOG.readySets).toBe(5);
+    expect(TSA_CATALOG.items).toHaveLength(50);
+    expect(CATALOGS_BY_TYPE.thpt).toBe(THPT_CATALOG);
+    expect(CATALOGS_BY_TYPE.tsa).toBe(TSA_CATALOG);
     expect(EXAM_BANKS_BY_TYPE.thpt).toBe(THPT_EXAM_BANK);
     expect(EXAM_BANKS_BY_TYPE.tsa).toBe(TSA_EXAM_BANK);
     expect(EXAMS_BY_TYPE.thpt).toBe(THPT_EXAM);
@@ -158,7 +170,7 @@ describe('Exam Registry & 6-Exam Bank Integrity (186 Real Questions)', () => {
     );
   });
 
-  it('validates all 3 THPT exams: 22 questions, 90m locked, 10.00 pts, strictly 3 parts', () => {
+  it('validates all 5 THPT exams: 22 questions, 90m locked, 10.00 pts, strictly 3 parts', () => {
     const seenIds = new Set<string>();
 
     for (const exam of THPT_EXAM_BANK) {
@@ -219,10 +231,10 @@ describe('Exam Registry & 6-Exam Bank Integrity (186 Real Questions)', () => {
       ]);
     }
 
-    expect(seenIds.size).toBe(66);
+    expect(seenIds.size).toBe(110);
   });
 
-  it('validates all 3 TSA exams: 40 questions × 1.00 = 40.00 pts, 60m locked, real TSA formats', () => {
+  it('validates all 5 TSA exams: 40 questions × 1.00 = 40.00 pts, 60m locked, real TSA formats', () => {
     const seenIds = new Set<string>();
 
     for (const exam of TSA_EXAM_BANK) {
@@ -297,17 +309,23 @@ describe('Exam Registry & 6-Exam Bank Integrity (186 Real Questions)', () => {
       expect(perfectRes.answeredCount).toBe(40);
     }
 
-    expect(seenIds.size).toBe(120);
+    expect(seenIds.size).toBe(200);
 
-    // Specifically verify TSA_EXAM_02 includes multi_select Q16 (['A', 'B', 'D'])
+    // Specifically verify TSA_EXAM_02 Q16 & TSA_EXAM_04 Q24 multi_select (['A', 'B', 'D'])
     const tsa02Q16 = TSA_EXAM_02.questions.find((q) => q.number === 16);
     expect(tsa02Q16?.type).toBe('multi_select');
     if (tsa02Q16?.type === 'multi_select') {
       expect(tsa02Q16.correctOptions).toEqual(['A', 'B', 'D']);
     }
+
+    const tsa04Q24 = TSA_EXAM_04.questions.find((q) => q.number === 24);
+    expect(tsa04Q24?.type).toBe('multi_select');
+    if (tsa04Q24?.type === 'multi_select') {
+      expect(tsa04Q24.correctOptions).toEqual(['A', 'B', 'D']);
+    }
   });
 
-  it('parses every inline and display LaTeX formula cleanly across all 6 exams (186 questions) with KaTeX strict error mode', () => {
+  it('parses every inline and display LaTeX formula cleanly across all 10 exams (310 questions) with KaTeX strict error mode', () => {
     let totalFormulas = 0;
     for (const exam of THPT_EXAM_BANK) {
       totalFormulas += assertAllLatexValid(exam, 150);

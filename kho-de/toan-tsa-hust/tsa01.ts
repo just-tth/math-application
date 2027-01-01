@@ -1,4 +1,4 @@
-import type { Exam } from '../../../types/exam';
+import type { Exam } from '../../src/types/exam';
 
 export const TSA_EXAM_01: Exam = {
   meta: {
