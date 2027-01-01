@@ -255,12 +255,14 @@ export function SubmitModal({
 
 interface ConfirmLeaveModalProps {
   isOpen: boolean;
+  examOrigin: 'upload' | 'practice';
   onClose: () => void;
   onConfirmLeave: () => void;
 }
 
 export function ConfirmLeaveModal({
   isOpen,
+  examOrigin,
   onClose,
   onConfirmLeave,
 }: ConfirmLeaveModalProps) {
@@ -299,8 +301,11 @@ export function ConfirmLeaveModal({
               Rời khỏi bài thi đang làm?
             </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Các câu trả lời hiện tại sẽ không được lưu nếu bạn quay lại màn
-              hình nạp đề ngay lúc này.
+              Các câu trả lời hiện tại sẽ không được lưu nếu bạn{' '}
+              {examOrigin === 'practice'
+                ? 'quay lại Phòng luyện thi'
+                : 'quay lại màn hình nạp đề'}{' '}
+              ngay lúc này.
             </p>
           </div>
         </div>
@@ -318,7 +323,9 @@ export function ConfirmLeaveModal({
             onClick={onConfirmLeave}
             className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
           >
-            Quay lại nạp đề
+            {examOrigin === 'practice'
+              ? 'Quay lại Phòng luyện thi'
+              : 'Quay lại nạp đề'}
           </button>
         </div>
       </div>

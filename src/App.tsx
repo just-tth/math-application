@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { EXAMS_BY_TYPE, SAMPLE_FILES_BY_TYPE } from './data/exams';
 import type {
   EliminatedOptionsMap,
+  Exam,
   ExamDetectionResult,
   ExamPartNumber,
   ExamType,
@@ -13,6 +14,7 @@ import type {
   HighlightMap,
   McqOptionKey,
   MultiSelectOptionKey,
+  PracticeHistoryMap,
   Question,
   QuestionMarker,
   QuestionMarkerMap,
@@ -34,8 +36,14 @@ import {
   QUESTION_TYPE_LABELS,
   QUESTION_TYPE_ORDER,
 } from './utils/grading';
+import {
+  clearPracticeHistory,
+  loadPracticeHistory,
+  recordPracticeAttempt,
+} from './utils/practiceStorage';
 import { Header } from './components/Header';
 import { UploadScreen } from './components/UploadScreen';
+import { PracticeHubScreen } from './components/PracticeHubScreen';
 import { ExamSidebar } from './components/ExamSidebar';
 import { ExamToolbar } from './components/ExamToolbar';
 import { ScratchpadPanel } from './components/ScratchpadPanel';
@@ -48,7 +56,8 @@ import { TrueFalseCard } from './components/questions/TrueFalseCard';
 import { ShortAnswerCard } from './components/questions/ShortAnswerCard';
 import { DragDropCard } from './components/questions/DragDropCard';
 
-type Screen = 'upload' | 'exam' | 'review';
+type Screen = 'upload' | 'practice' | 'exam' | 'review';
+type ExamOrigin = 'upload' | 'practice';
 type ActiveFilter = 'all' | `part:${ExamPartNumber}` | `type:${QuestionType}`;
 
 function getInitialTheme(): 'light' | 'dark' {
@@ -60,11 +69,50 @@ function getInitialTheme(): 'light' | 'dark' {
   return 'light';
 }
 
-export default function App() {
-  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
-  const [screen, setScreen] = useState<Screen>('upload');
-  const [examType, setExamType] = useState<ExamType>('thpt');
+function parseRoute(pathname: string): {
+  screen: 'upload' | 'practice';
+  track?: ExamType;
+} {
+  const normalized = pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  if (normalized === '/phong-luyen-thi/tsa') {
+    return { screen: 'practice', track: 'tsa' };
+  }
+  if (normalized === '/phong-luyen-thi/thpt') {
+    return { screen: 'practice', track: 'thpt' };
+  }
+  if (normalized === '/phong-luyen-thi') {
+    return { screen: 'practice' };
+  }
+  return { screen: 'upload' };
+}
 
+function pushRoute(path: string) {
+  if (typeof window === 'undefined') return;
+  if (window.location.pathname !== path) {
+    window.history.pushState({}, '', path);
+  }
+}
+
+export default function App() {
+  const initialRoute = useMemo(
+    () =>
+      parseRoute(typeof window !== 'undefined' ? window.location.pathname : '/'),
+    [],
+  );
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
+  const [screen, setScreen] = useState<Screen>(initialRoute.screen);
+  const [uploadExamType, setUploadExamType] = useState<ExamType>('thpt');
+  const [practiceTrack, setPracticeTrack] = useState<ExamType>(
+    initialRoute.track ?? 'thpt',
+  );
+  const [examOrigin, setExamOrigin] = useState<ExamOrigin>('upload');
+  const [activeExam, setActiveExam] = useState<Exam>(EXAMS_BY_TYPE.thpt);
+  const [practiceHistory, setPracticeHistory] = useState<PracticeHistoryMap>(
+    () => loadPracticeHistory(),
+  );
+
+  // Upload screen file states
   const [examFile, setExamFile] = useState<UploadedFileInfo | null>(null);
   const [answerKeyFile, setAnswerKeyFile] = useState<UploadedFileInfo | null>(
     null,
@@ -78,9 +126,19 @@ export default function App() {
   const [detectionResult, setDetectionResult] =
     useState<ExamDetectionResult | null>(null);
 
-  const exam = EXAMS_BY_TYPE[examType];
+  // Current contextual exam & visual identity
+  const exam =
+    screen === 'exam' || screen === 'review'
+      ? activeExam
+      : EXAMS_BY_TYPE[screen === 'practice' ? practiceTrack : uploadExamType];
+  const currentExamType: ExamType =
+    screen === 'exam' || screen === 'review'
+      ? activeExam.meta.examType
+      : screen === 'practice'
+        ? practiceTrack
+        : uploadExamType;
   const durationMinutes = exam.meta.durationMinutes;
-  const isTsa = examType === 'tsa';
+  const isTsa = currentExamType === 'tsa';
 
   // Core exam answers & markers
   const [answers, setAnswers] = useState<UserAnswers>(createEmptyAnswers);
@@ -95,7 +153,7 @@ export default function App() {
     useState<HighlightTool>('off');
   const [viewMode, setViewMode] = useState<ExamViewMode>('list');
   const [currentQuestionId, setCurrentQuestionId] = useState<string>(
-    exam.questions[0]?.id ?? '',
+    activeExam.questions[0]?.id ?? '',
   );
   const [fontScale, setFontScale] = useState<FontScale>('normal');
   const [isScratchpadOpen, setIsScratchpadOpen] = useState<boolean>(false);
@@ -111,6 +169,66 @@ export default function App() {
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState<boolean>(false);
   const [gradingResult, setGradingResult] = useState<GradingResult | null>(
     null,
+  );
+
+  // Browser Back / Forward History API synchronization
+  useEffect(() => {
+    const handlePopState = () => {
+      const next = parseRoute(window.location.pathname);
+      setIsSubmitModalOpen(false);
+      setIsLeaveModalOpen(false);
+      setIsScratchpadOpen(false);
+      if (next.screen === 'practice') {
+        if (next.track) setPracticeTrack(next.track);
+        setScreen('practice');
+      } else {
+        setScreen('upload');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Workspace navigation helpers
+  const handleOpenUploadWeb = useCallback(() => {
+    setIsSubmitModalOpen(false);
+    setIsLeaveModalOpen(false);
+    setIsScratchpadOpen(false);
+    setScreen('upload');
+    pushRoute('/');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleOpenPracticeHub = useCallback(
+    (targetTrack?: ExamType) => {
+      const nextTrack = targetTrack ?? practiceTrack;
+      setPracticeTrack(nextTrack);
+      setIsSubmitModalOpen(false);
+      setIsLeaveModalOpen(false);
+      setIsScratchpadOpen(false);
+      setScreen('practice');
+      pushRoute(`/phong-luyen-thi/${nextTrack}`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [practiceTrack],
+  );
+
+  const handleChangePracticeTrack = useCallback((nextTrack: ExamType) => {
+    setPracticeTrack(nextTrack);
+    pushRoute(`/phong-luyen-thi/${nextTrack}`);
+  }, []);
+
+  const handleSwitchWorkspace = useCallback(
+    (target: 'upload' | 'practice') => {
+      if (target === 'practice') {
+        handleOpenPracticeHub();
+      } else {
+        handleOpenUploadWeb();
+      }
+    },
+    [handleOpenPracticeHub, handleOpenUploadWeb],
   );
 
   // Persist theme & toggle `.dark` on <html>
@@ -130,7 +248,7 @@ export default function App() {
   // Manual exam type switching on Upload screen
   const handleSelectExamType = useCallback(
     (nextType: ExamType) => {
-      setExamType(nextType);
+      setUploadExamType(nextType);
       setDetectionResult(null);
       if (examFile?.isSample || answerKeyFile?.isSample) {
         const samples = SAMPLE_FILES_BY_TYPE[nextType];
@@ -154,7 +272,7 @@ export default function App() {
         answerKeyText: nextAnswerKeyText,
       });
       if (result.detectedType) {
-        setExamType(result.detectedType);
+        setUploadExamType(result.detectedType);
         setDetectionResult(result);
       } else {
         setDetectionResult(null);
@@ -184,22 +302,22 @@ export default function App() {
   );
 
   const handleFillSampleFiles = useCallback(() => {
-    const pair = SAMPLE_FILES_BY_TYPE[examType];
+    const pair = SAMPLE_FILES_BY_TYPE[uploadExamType];
     setExamFile(pair.examFile);
     setAnswerKeyFile(pair.answerKeyFile);
     setExamTextSnippet(undefined);
     setAnswerKeyTextSnippet(undefined);
     setDetectionResult(null);
-  }, [examType]);
+  }, [uploadExamType]);
 
-  // Finalize & grade exam
+  // Finalize & grade exam (+ save Practice Hub history when launched from Practice Hub)
   const finalizeExam = useCallback(
     (autoSubmitted: boolean) => {
-      const totalDuration = exam.meta.durationMinutes * 60;
+      const totalDuration = activeExam.meta.durationMinutes * 60;
       const spent = autoSubmitted
         ? totalDuration
         : Math.max(0, totalDuration - secondsLeft);
-      const result = gradeExam(exam, answers);
+      const result = gradeExam(activeExam, answers);
       setGradingResult(result);
       setElapsedSeconds(spent);
       setWasAutoSubmitted(autoSubmitted);
@@ -208,9 +326,25 @@ export default function App() {
       setActiveFilter('all');
       setActiveHighlightTool('off');
       setScreen('review');
+
+      if (examOrigin === 'practice') {
+        setPracticeHistory((prev) =>
+          recordPracticeAttempt(prev, {
+            examId: activeExam.meta.id,
+            examType: activeExam.meta.examType,
+            earned: result.totalEarned,
+            max: result.totalMax,
+            elapsedSeconds: spent,
+            answeredCount: result.answeredCount,
+            totalQuestions: result.totalQuestions,
+            completedAt: new Date().toISOString(),
+          }),
+        );
+      }
+
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [answers, exam, secondsLeft],
+    [activeExam, answers, examOrigin, secondsLeft],
   );
 
   // Live countdown timer during exam (locked duration, no pause)
@@ -231,57 +365,84 @@ export default function App() {
     }
   }, [screen, secondsLeft, finalizeExam]);
 
-  // Launch fresh exam session
-  const launchExamSession = useCallback((targetType: ExamType) => {
-    const targetExam = EXAMS_BY_TYPE[targetType];
-    setAnswers(createEmptyAnswers());
-    setMarkers({});
-    setEliminatedOptions({});
-    setHighlightMap({});
-    setActiveHighlightTool('off');
-    setScratchpadText('');
-    setIsScratchpadOpen(false);
-    setActiveFilter('all');
-    setViewMode('list');
-    setCurrentQuestionId(targetExam.questions[0]?.id ?? '');
-    setGradingResult(null);
-    setWasAutoSubmitted(false);
-    setElapsedSeconds(0);
-    setSecondsLeft(targetExam.meta.durationMinutes * 60);
-    setIsSubmitModalOpen(false);
-    setIsLeaveModalOpen(false);
-    setScreen('exam');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  // Launch fresh exam session for ANY exam (from Upload or Practice Hub)
+  const launchExamSession = useCallback(
+    (targetExam: Exam, origin: ExamOrigin) => {
+      setActiveExam(targetExam);
+      setExamOrigin(origin);
+      setAnswers(createEmptyAnswers());
+      setMarkers({});
+      setEliminatedOptions({});
+      setHighlightMap({});
+      setActiveHighlightTool('off');
+      setScratchpadText('');
+      setIsScratchpadOpen(false);
+      setActiveFilter('all');
+      setViewMode('list');
+      setCurrentQuestionId(targetExam.questions[0]?.id ?? '');
+      setGradingResult(null);
+      setWasAutoSubmitted(false);
+      setElapsedSeconds(0);
+      setSecondsLeft(targetExam.meta.durationMinutes * 60);
+      setIsSubmitModalOpen(false);
+      setIsLeaveModalOpen(false);
+      setScreen('exam');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [],
+  );
 
-  const handleStartExam = () => {
+  const handleStartExamFromUpload = () => {
     if (!examFile || !answerKeyFile) return;
     // shortcut: File upload metadata & auto-detected examType drive the interactive exam room;
     // full PDF/DOCX question parsing replaces the built-in exam datasets in the next milestone.
-    launchExamSession(examType);
+    launchExamSession(EXAMS_BY_TYPE[uploadExamType], 'upload');
   };
 
   const handleQuickStartDemo = () => {
-    const pair = SAMPLE_FILES_BY_TYPE[examType];
+    const pair = SAMPLE_FILES_BY_TYPE[uploadExamType];
     if (!examFile) setExamFile(pair.examFile);
     if (!answerKeyFile) setAnswerKeyFile(pair.answerKeyFile);
-    launchExamSession(examType);
+    launchExamSession(EXAMS_BY_TYPE[uploadExamType], 'upload');
   };
 
-  const handleRequestBackToUpload = () => {
+  const handleStartPracticeExam = useCallback(
+    (selectedExam: Exam) => {
+      launchExamSession(selectedExam, 'practice');
+    },
+    [launchExamSession],
+  );
+
+  const handleExitToOrigin = useCallback(() => {
+    if (examOrigin === 'practice') {
+      handleOpenPracticeHub(activeExam.meta.examType);
+    } else {
+      handleOpenUploadWeb();
+    }
+  }, [
+    activeExam.meta.examType,
+    examOrigin,
+    handleOpenPracticeHub,
+    handleOpenUploadWeb,
+  ]);
+
+  const handleRequestBackToOrigin = () => {
     if (screen === 'exam') {
       setIsLeaveModalOpen(true);
     } else {
-      setScreen('upload');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      handleExitToOrigin();
     }
   };
 
   const handleConfirmLeave = () => {
     setIsLeaveModalOpen(false);
-    setScreen('upload');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    handleExitToOrigin();
   };
+
+  const handleClearPracticeHistory = useCallback(() => {
+    clearPracticeHistory();
+    setPracticeHistory({});
+  }, []);
 
   // Option strikethrough helper
   const clearOptionElimination = useCallback(
@@ -517,11 +678,13 @@ export default function App() {
   // Dynamic filter tabs & filtered sections/questions
   const filterTabs = useMemo(() => {
     const tabs: { key: ActiveFilter; label: string }[] = [
-      { key: 'all', label: `Tất cả (${exam.questions.length})` },
+      { key: 'all', label: `Tất cả (${activeExam.questions.length})` },
     ];
-    if (examType === 'thpt') {
-      for (const part of exam.parts) {
-        const count = exam.questions.filter((q) => q.part === part.part).length;
+    if (activeExam.meta.examType === 'thpt') {
+      for (const part of activeExam.parts) {
+        const count = activeExam.questions.filter(
+          (q) => q.part === part.part,
+        ).length;
         tabs.push({
           key: `part:${part.part}`,
           label: `Phần ${part.roman}: ${part.shortTitle} (${count})`,
@@ -529,7 +692,9 @@ export default function App() {
       }
     } else {
       for (const type of QUESTION_TYPE_ORDER) {
-        const count = exam.questions.filter((q) => q.type === type).length;
+        const count = activeExam.questions.filter(
+          (q) => q.type === type,
+        ).length;
         if (count > 0) {
           tabs.push({
             key: `type:${type}`,
@@ -539,36 +704,38 @@ export default function App() {
       }
     }
     return tabs;
-  }, [exam.parts, exam.questions, examType]);
+  }, [activeExam]);
 
   const visibleSections = useMemo(() => {
     if (activeFilter.startsWith('part:')) {
       const partNum = Number(activeFilter.slice(5)) as ExamPartNumber;
-      return exam.parts
+      return activeExam.parts
         .filter((p) => p.part === partNum)
         .map((partInfo) => ({
           partInfo,
-          questions: exam.questions.filter((q) => q.part === partInfo.part),
+          questions: activeExam.questions.filter(
+            (q) => q.part === partInfo.part,
+          ),
         }));
     }
 
     if (activeFilter.startsWith('type:')) {
       const targetType = activeFilter.slice(5) as QuestionType;
-      return exam.parts
+      return activeExam.parts
         .map((partInfo) => ({
           partInfo,
-          questions: exam.questions.filter(
+          questions: activeExam.questions.filter(
             (q) => q.part === partInfo.part && q.type === targetType,
           ),
         }))
         .filter((sec) => sec.questions.length > 0);
     }
 
-    return exam.parts.map((partInfo) => ({
+    return activeExam.parts.map((partInfo) => ({
       partInfo,
-      questions: exam.questions.filter((q) => q.part === partInfo.part),
+      questions: activeExam.questions.filter((q) => q.part === partInfo.part),
     }));
-  }, [activeFilter, exam.parts, exam.questions]);
+  }, [activeExam, activeFilter]);
 
   const filteredQuestions = useMemo(
     () => visibleSections.flatMap((sec) => sec.questions),
@@ -600,7 +767,9 @@ export default function App() {
 
   // Alt + Left/Right keyboard navigation in Single-Question View
   useEffect(() => {
-    if (screen === 'upload' || viewMode !== 'single') return;
+    if ((screen !== 'exam' && screen !== 'review') || viewMode !== 'single') {
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
       const target = e.target as HTMLElement | null;
@@ -631,7 +800,9 @@ export default function App() {
           setActiveFilter('all');
         }
         const startEl = document.getElementById('exam-questions-start');
-        if (startEl) startEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (startEl) {
+          startEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
         return;
       }
 
@@ -672,7 +843,7 @@ export default function App() {
       let incomplete = 0;
       let review = 0;
       let stuck = 0;
-      for (const q of exam.questions) {
+      for (const q of activeExam.questions) {
         const isAns = isQuestionAnswered(q, answers);
         const isComp = isQuestionComplete(q, answers);
         if (isAns) answered += 1;
@@ -686,7 +857,7 @@ export default function App() {
         reviewCount: review,
         stuckCount: stuck,
       };
-    }, [answers, exam.questions, markers]);
+    }, [activeExam.questions, answers, markers]);
 
   const isReview = screen === 'review';
 
@@ -706,7 +877,7 @@ export default function App() {
           <McqCard
             key={question.id}
             question={question}
-            examType={examType}
+            examType={activeExam.meta.examType}
             selectedOption={answers.mcq[question.id]}
             onSelect={handleSelectMcq}
             eliminatedKeys={eliminatedOptions[question.id] ?? []}
@@ -743,7 +914,7 @@ export default function App() {
             question={question}
             selections={answers.trueFalse[question.id] ?? {}}
             onSelect={handleSelectTrueFalse}
-            scoringMode={exam.meta.scoringMode}
+            scoringMode={activeExam.meta.scoringMode}
             marker={marker}
             onToggleMarker={handleToggleMarker}
             isReview={isReview}
@@ -761,7 +932,7 @@ export default function App() {
             onChange={handleChangeShortAnswer}
             blankValues={answers.shortAnswerBlanks[question.id]}
             onChangeBlank={handleChangeShortAnswerBlank}
-            scoringMode={exam.meta.scoringMode}
+            scoringMode={activeExam.meta.scoringMode}
             marker={marker}
             onToggleMarker={handleToggleMarker}
             isReview={isReview}
@@ -779,7 +950,7 @@ export default function App() {
             onPlaceChip={handlePlaceDragChip}
             onRemoveChip={handleRemoveDragChip}
             onResetQuestion={handleResetDragQuestion}
-            scoringMode={exam.meta.scoringMode}
+            scoringMode={activeExam.meta.scoringMode}
             marker={marker}
             onToggleMarker={handleToggleMarker}
             isReview={isReview}
@@ -796,18 +967,21 @@ export default function App() {
         theme={theme}
         onToggleTheme={handleToggleTheme}
         screen={screen}
-        examType={examType}
+        examOrigin={examOrigin}
+        examType={currentExamType}
         durationMinutes={durationMinutes}
         examTitle={exam.meta.title}
+        examSessionLabel={exam.meta.sessionLabel}
         examFile={examFile}
         answerKeyFile={answerKeyFile}
-        onRequestBackToUpload={handleRequestBackToUpload}
+        onSwitchWorkspace={handleSwitchWorkspace}
+        onRequestBackToOrigin={handleRequestBackToOrigin}
       />
 
       {screen === 'upload' ? (
         <UploadScreen
-          exam={exam}
-          examType={examType}
+          exam={EXAMS_BY_TYPE[uploadExamType]}
+          examType={uploadExamType}
           examFile={examFile}
           answerKeyFile={answerKeyFile}
           detectionResult={detectionResult}
@@ -816,8 +990,18 @@ export default function App() {
           onSelectAnswerKeyFile={handleSelectAnswerKeyFile}
           onDismissDetection={() => setDetectionResult(null)}
           onFillSampleFiles={handleFillSampleFiles}
-          onStartExam={handleStartExam}
+          onStartExam={handleStartExamFromUpload}
           onQuickStartDemo={handleQuickStartDemo}
+          onOpenPracticeHub={() => handleOpenPracticeHub(uploadExamType)}
+        />
+      ) : screen === 'practice' ? (
+        <PracticeHubScreen
+          activeTrack={practiceTrack}
+          onChangeTrack={handleChangePracticeTrack}
+          history={practiceHistory}
+          onStartExam={handleStartPracticeExam}
+          onClearHistory={handleClearPracticeHistory}
+          onSwitchToUpload={handleOpenUploadWeb}
         />
       ) : (
         <main className="mx-auto max-w-7xl px-4 pt-6 pb-28 sm:px-6 lg:pb-14">
@@ -831,22 +1015,32 @@ export default function App() {
                     : 'text-blue-700 dark:text-blue-400'
                 }`}
               >
-                <span>{exam.meta.organization}</span>
-                {exam.meta.code && (
+                <span>{activeExam.meta.organization}</span>
+                {activeExam.meta.sessionLabel && (
                   <>
                     <span className="text-slate-300 dark:text-slate-700">
                       •
                     </span>
-                    <span className="font-mono">Mã đề {exam.meta.code}</span>
+                    <span>{activeExam.meta.sessionLabel}</span>
+                  </>
+                )}
+                {activeExam.meta.code && (
+                  <>
+                    <span className="text-slate-300 dark:text-slate-700">
+                      •
+                    </span>
+                    <span className="font-mono">
+                      Mã đề {activeExam.meta.code}
+                    </span>
                   </>
                 )}
                 <span className="text-slate-300 dark:text-slate-700">•</span>
                 <span className="font-mono">
-                  {durationMinutes} phút (cố định)
+                  {activeExam.meta.durationMinutes} phút (cố định)
                 </span>
               </div>
               <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
-                {exam.meta.title}
+                {activeExam.meta.title}
               </h1>
             </div>
             <span
@@ -869,22 +1063,20 @@ export default function App() {
               {/* Result Summary (Screen 3) */}
               {isReview && gradingResult && (
                 <ResultSummary
-                  examType={examType}
+                  examType={activeExam.meta.examType}
+                  examOrigin={examOrigin}
                   result={gradingResult}
                   elapsedSeconds={elapsedSeconds}
                   wasAutoSubmitted={wasAutoSubmitted}
                   onViewDetails={handleScrollToQuestions}
-                  onRetryExam={() => launchExamSession(examType)}
-                  onNewUpload={() => {
-                    setScreen('upload');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
+                  onRetryExam={() => launchExamSession(activeExam, examOrigin)}
+                  onExitExam={handleExitToOrigin}
                 />
               )}
 
               {/* Exam Toolkit Utility Bar */}
               <ExamToolbar
-                examType={examType}
+                examType={activeExam.meta.examType}
                 activeHighlightTool={activeHighlightTool}
                 onChangeHighlightTool={setActiveHighlightTool}
                 totalHighlightCount={totalHighlightCount}
@@ -975,8 +1167,8 @@ export default function App() {
                       </button>
 
                       <span className="font-mono text-xs font-bold text-slate-600 dark:text-slate-300">
-                        Câu {activeSingleQuestion.number} ({activeSingleIndex + 1}/
-                        {filteredQuestions.length})
+                        Câu {activeSingleQuestion.number} (
+                        {activeSingleIndex + 1}/{filteredQuestions.length})
                       </span>
 
                       <button
@@ -1046,9 +1238,9 @@ export default function App() {
 
             {/* Right Sticky Sidebar (Desktop) + Mobile Bottom Bar & Drawer */}
             <ExamSidebar
-              exam={exam}
-              examType={examType}
-              examOrigin="upload"
+              exam={activeExam}
+              examType={activeExam.meta.examType}
+              examOrigin={examOrigin}
               answers={answers}
               markers={markers}
               viewMode={viewMode}
@@ -1061,11 +1253,8 @@ export default function App() {
               answerKeyFile={answerKeyFile}
               onJumpToQuestion={handleJumpToQuestion}
               onOpenSubmitModal={() => setIsSubmitModalOpen(true)}
-              onRetryExam={() => launchExamSession(examType)}
-              onBackToUpload={() => {
-                setScreen('upload');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              onRetryExam={() => launchExamSession(activeExam, examOrigin)}
+              onBackToUpload={handleExitToOrigin}
               onScrollToResult={handleScrollToResult}
             />
           </div>
@@ -1077,7 +1266,7 @@ export default function App() {
             onChange={setScratchpadText}
             onClose={() => setIsScratchpadOpen(false)}
             isReview={isReview}
-            examType={examType}
+            examType={activeExam.meta.examType}
           />
         </main>
       )}
@@ -1085,10 +1274,10 @@ export default function App() {
       {/* Modals */}
       <SubmitModal
         isOpen={isSubmitModalOpen}
-        examType={examType}
+        examType={activeExam.meta.examType}
         answeredCount={answeredCount}
         incompleteCount={incompleteCount}
-        totalQuestions={exam.questions.length}
+        totalQuestions={activeExam.questions.length}
         reviewCount={reviewCount}
         stuckCount={stuckCount}
         onClose={() => setIsSubmitModalOpen(false)}
@@ -1097,16 +1286,17 @@ export default function App() {
 
       <ConfirmLeaveModal
         isOpen={isLeaveModalOpen}
+        examOrigin={examOrigin}
         onClose={() => setIsLeaveModalOpen(false)}
         onConfirmLeave={handleConfirmLeave}
       />
 
-      {/* Subtle Swiss Academic Footer */}
-      {screen === 'upload' && (
+      {/* Subtle Swiss Academic Footer on Portal Screens */}
+      {(screen === 'upload' || screen === 'practice') && (
         <footer className="border-t border-slate-200/80 py-6 text-center text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
-          <div className="mx-auto max-w-5xl px-4">
-            MathExam · Giao diện phòng thi Toán chuẩn quy chế THPT 2025 (Bộ
-            GD&amp;ĐT) &amp; TSA (ĐHBK Hà Nội)
+          <div className="mx-auto max-w-6xl px-4">
+            MathExam · Hệ thống Web Nạp Đề &amp; Phòng Luyện Thi chuẩn quy chế
+            THPT 2025 (Bộ GD&amp;ĐT) &amp; TSA (ĐHBK Hà Nội)
           </div>
         </footer>
       )}
