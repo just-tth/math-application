@@ -2,20 +2,27 @@ import type {
   DragDropSlotResult,
   Exam,
   ExamPartNumber,
+  ExamPartRoman,
   GradingResult,
+  MultiSelectOptionKey,
+  MultiSelectOptionResult,
   PartBreakdown,
   Question,
   QuestionResult,
+  QuestionType,
+  ScoringMode,
   TrueFalseStatementKey,
   TrueFalseStatementResult,
+  TypeBreakdown,
   UserAnswers,
 } from '../types/exam';
 
-const PART_ROMAN: Record<ExamPartNumber, 'I' | 'II' | 'III' | 'IV'> = {
+const PART_ROMAN: Record<ExamPartNumber, ExamPartRoman> = {
   1: 'I',
   2: 'II',
   3: 'III',
   4: 'IV',
+  5: 'V',
 };
 
 const DEFAULT_PART_TITLE: Record<ExamPartNumber, string> = {
@@ -23,6 +30,23 @@ const DEFAULT_PART_TITLE: Record<ExamPartNumber, string> = {
   2: 'Phần II. Trắc nghiệm Đúng / Sai',
   3: 'Phần III. Trắc nghiệm trả lời ngắn',
   4: 'Phần IV. Kéo thả',
+  5: 'Phần V. Chọn nhiều đáp án',
+};
+
+export const QUESTION_TYPE_ORDER: QuestionType[] = [
+  'mcq',
+  'multi_select',
+  'true_false',
+  'short_answer',
+  'drag_drop',
+];
+
+export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
+  mcq: 'Trắc nghiệm 1 đáp án',
+  multi_select: 'Chọn nhiều đáp án',
+  true_false: 'Đúng / Sai theo cột',
+  short_answer: 'Trả lời ngắn',
+  drag_drop: 'Kéo thả',
 };
 
 const UNICODE_MINUS_REGEX = /[\u2212\u2013\u2014\uFE63\uFF0D]/g;
@@ -42,6 +66,7 @@ export function roundScore(value: number): number {
 export function createEmptyAnswers(): UserAnswers {
   return {
     mcq: {},
+    multiSelect: {},
     trueFalse: {},
     shortAnswer: {},
     dragDrop: {},
@@ -115,6 +140,8 @@ export function isQuestionAnswered(
   switch (question.type) {
     case 'mcq':
       return answers.mcq[question.id] !== undefined;
+    case 'multi_select':
+      return (answers.multiSelect[question.id]?.length ?? 0) > 0;
     case 'true_false': {
       const entry = answers.trueFalse[question.id];
       if (!entry) return false;
@@ -142,6 +169,8 @@ export function isQuestionComplete(
   switch (question.type) {
     case 'mcq':
       return answers.mcq[question.id] !== undefined;
+    case 'multi_select':
+      return (answers.multiSelect[question.id]?.length ?? 0) > 0;
     case 'true_false': {
       const entry = answers.trueFalse[question.id];
       if (!entry) return false;
@@ -160,11 +189,14 @@ export function isQuestionComplete(
 }
 
 /**
- * Grades a single question against the student's answers.
+ * Grades a single question against the student's answers under the active scoringMode.
+ * - `thpt_2025`: tiered rubric for True/False (0/0.1/0.25/0.5/1.0), proportional Drag/Drop.
+ * - `tsa_all_or_nothing`: Multi-Select, True/False, and Drag/Drop require 100% match for full points.
  */
 export function gradeQuestion(
   question: Question,
   answers: UserAnswers,
+  scoringMode: ScoringMode = 'thpt_2025',
 ): QuestionResult {
   const max = roundScore(question.points);
   const answered = isQuestionAnswered(question, answers);
@@ -200,6 +232,61 @@ export function gradeQuestion(
       };
     }
 
+    case 'multi_select': {
+      const selectedList = answers.multiSelect[question.id] ?? [];
+      const selectedSet = new Set<MultiSelectOptionKey>(selectedList);
+      const correctSet = new Set<MultiSelectOptionKey>(question.correctOptions);
+      const multiSelectResults: Partial<
+        Record<MultiSelectOptionKey, MultiSelectOptionResult>
+      > = {};
+
+      for (const option of question.options) {
+        multiSelectResults[option.key] = {
+          selected: selectedSet.has(option.key),
+          isCorrectOption: correctSet.has(option.key),
+        };
+      }
+
+      let correctSubCount = 0;
+      for (const key of correctSet) {
+        if (selectedSet.has(key)) {
+          correctSubCount += 1;
+        }
+      }
+
+      const isExactMatch =
+        selectedSet.size === correctSet.size &&
+        correctSubCount === correctSet.size;
+
+      let status: QuestionResult['status'];
+      let earned: number;
+      if (selectedSet.size === 0) {
+        status = 'unanswered';
+        earned = 0;
+      } else if (isExactMatch) {
+        status = 'correct';
+        earned = max;
+      } else {
+        status = 'incorrect';
+        earned = 0;
+      }
+
+      return {
+        questionId: question.id,
+        questionNumber: question.number,
+        part: question.part,
+        type: question.type,
+        earned,
+        max,
+        status,
+        isAnswered: answered,
+        isComplete: complete,
+        multiSelectResults,
+        correctSubCount,
+        totalSubCount: correctSet.size,
+      };
+    }
+
     case 'true_false': {
       const entry = answers.trueFalse[question.id] ?? {};
       const statementResults = {} as Record<
@@ -226,18 +313,34 @@ export function gradeQuestion(
         };
       }
 
-      const ratio = gradeTrueFalseCount(correctSubCount);
-      const earned = roundScore(ratio * question.points);
-
+      const totalSubCount = question.statements.length;
+      const isAllCorrect = correctSubCount === totalSubCount;
+      let earned: number;
       let status: QuestionResult['status'];
-      if (answeredSubCount === 0) {
-        status = 'unanswered';
-      } else if (correctSubCount === question.statements.length) {
-        status = 'correct';
-      } else if (earned > 0) {
-        status = 'partial';
+
+      if (scoringMode === 'tsa_all_or_nothing') {
+        if (answeredSubCount === 0) {
+          earned = 0;
+          status = 'unanswered';
+        } else if (isAllCorrect) {
+          earned = max;
+          status = 'correct';
+        } else {
+          earned = 0;
+          status = 'incorrect';
+        }
       } else {
-        status = 'incorrect';
+        const ratio = gradeTrueFalseCount(correctSubCount);
+        earned = roundScore(ratio * question.points);
+        if (answeredSubCount === 0) {
+          status = 'unanswered';
+        } else if (isAllCorrect) {
+          status = 'correct';
+        } else if (earned > 0) {
+          status = 'partial';
+        } else {
+          status = 'incorrect';
+        }
       }
 
       return {
@@ -252,7 +355,7 @@ export function gradeQuestion(
         isComplete: complete,
         statementResults,
         correctSubCount,
-        totalSubCount: question.statements.length,
+        totalSubCount,
       };
     }
 
@@ -308,20 +411,35 @@ export function gradeQuestion(
       }
 
       const slotCount = question.slots.length;
-      const earned =
-        slotCount > 0
-          ? roundScore((correctSubCount / slotCount) * question.points)
-          : 0;
-
+      const isAllCorrect = slotCount > 0 && correctSubCount === slotCount;
+      let earned: number;
       let status: QuestionResult['status'];
-      if (answeredSubCount === 0) {
-        status = 'unanswered';
-      } else if (correctSubCount === slotCount) {
-        status = 'correct';
-      } else if (earned > 0) {
-        status = 'partial';
+
+      if (scoringMode === 'tsa_all_or_nothing') {
+        if (answeredSubCount === 0) {
+          earned = 0;
+          status = 'unanswered';
+        } else if (isAllCorrect) {
+          earned = max;
+          status = 'correct';
+        } else {
+          earned = 0;
+          status = 'incorrect';
+        }
       } else {
-        status = 'incorrect';
+        earned =
+          slotCount > 0
+            ? roundScore((correctSubCount / slotCount) * question.points)
+            : 0;
+        if (answeredSubCount === 0) {
+          status = 'unanswered';
+        } else if (isAllCorrect) {
+          status = 'correct';
+        } else if (earned > 0) {
+          status = 'partial';
+        } else {
+          status = 'incorrect';
+        }
       }
 
       return {
@@ -343,16 +461,64 @@ export function gradeQuestion(
 }
 
 /**
- * Grades an entire exam and returns total score, part-by-part breakdown, and per-question results.
+ * Computes breakdown grouped by question format (especially useful for TSA's 5 formats).
+ */
+export function buildTypeBreakdown(
+  questions: Question[],
+  resultsByQuestionId: Record<string, QuestionResult>,
+): TypeBreakdown[] {
+  const map = new Map<QuestionType, TypeBreakdown>();
+  for (const type of QUESTION_TYPE_ORDER) {
+    map.set(type, {
+      type,
+      label: QUESTION_TYPE_LABELS[type],
+      earned: 0,
+      max: 0,
+      correctCount: 0,
+      partialCount: 0,
+      incorrectCount: 0,
+      unansweredCount: 0,
+      totalQuestions: 0,
+    });
+  }
+
+  for (const question of questions) {
+    const result = resultsByQuestionId[question.id];
+    const entry = map.get(question.type);
+    if (!result || !entry) continue;
+
+    entry.earned = roundScore(entry.earned + result.earned);
+    entry.max = roundScore(entry.max + result.max);
+    entry.totalQuestions += 1;
+    if (result.status === 'correct') {
+      entry.correctCount += 1;
+    } else if (result.status === 'partial') {
+      entry.partialCount += 1;
+    } else if (result.status === 'incorrect') {
+      entry.incorrectCount += 1;
+    } else {
+      entry.unansweredCount += 1;
+    }
+  }
+
+  return QUESTION_TYPE_ORDER.map((type) => map.get(type)!).filter(
+    (entry) => entry.totalQuestions > 0,
+  );
+}
+
+/**
+ * Grades an entire exam and returns total score, part-by-part breakdown,
+ * question-type breakdown, and per-question results.
  */
 export function gradeExam(exam: Exam, answers: UserAnswers): GradingResult {
+  const scoringMode = exam.meta.scoringMode;
   const resultsByQuestionId: Record<string, QuestionResult> = {};
   let rawTotalEarned = 0;
   let rawTotalMax = 0;
   let answeredCount = 0;
 
   const partMetaMap = new Map(exam.parts.map((info) => [info.part, info]));
-  const partOrder: ExamPartNumber[] = [1, 2, 3, 4];
+  const partOrder: ExamPartNumber[] = [1, 2, 3, 4, 5];
 
   const breakdownMap = new Map<ExamPartNumber, PartBreakdown>();
   for (const part of partOrder) {
@@ -372,7 +538,7 @@ export function gradeExam(exam: Exam, answers: UserAnswers): GradingResult {
   }
 
   for (const question of exam.questions) {
-    const result = gradeQuestion(question, answers);
+    const result = gradeQuestion(question, answers, scoringMode);
     resultsByQuestionId[question.id] = result;
     rawTotalEarned += result.earned;
     rawTotalMax += result.max;
@@ -401,10 +567,14 @@ export function gradeExam(exam: Exam, answers: UserAnswers): GradingResult {
     .map((part) => breakdownMap.get(part)!)
     .filter((entry) => entry.totalQuestions > 0);
 
+  const typeBreakdown = buildTypeBreakdown(exam.questions, resultsByQuestionId);
+
   return {
+    scoringMode,
     totalEarned: roundScore(rawTotalEarned),
     totalMax: roundScore(rawTotalMax),
     partBreakdown,
+    typeBreakdown,
     resultsByQuestionId,
     answeredCount,
     totalQuestions: exam.questions.length,

@@ -23,6 +23,7 @@ interface QuestionShellProps {
 
 const TYPE_LABEL: Record<Question['type'], string> = {
   mcq: 'Trắc nghiệm ABCD',
+  multi_select: 'Chọn nhiều đáp án',
   true_false: 'Đúng / Sai',
   short_answer: 'Trả lời ngắn',
   drag_drop: 'Kéo thả',
