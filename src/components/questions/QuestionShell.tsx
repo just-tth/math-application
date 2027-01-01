@@ -20,6 +20,7 @@ import {
   MathText,
   type HighlightInteractionProps,
 } from '../MathText';
+import { QuestionVisual } from '../QuestionVisual';
 
 interface QuestionShellProps
   extends Omit<HighlightInteractionProps, 'highlights'> {
@@ -197,6 +198,11 @@ export function QuestionShell({
           onRemoveHighlight={onRemoveHighlight}
         />
       </div>
+
+      {/* Inline SVG Diagram / Table / Variation Table Visual */}
+      {question.visual && (
+        <QuestionVisual visual={question.visual} className="mt-4" />
+      )}
 
       {/* Interactive body */}
       <div className="mt-4">{children}</div>

@@ -12,6 +12,7 @@ import {
   GraduationCap,
   GripHorizontal,
   Info,
+  Library,
   ListChecks,
   Lock,
   Play,
@@ -55,6 +56,7 @@ interface UploadScreenProps {
   onFillSampleFiles: () => void;
   onStartExam: () => void;
   onQuickStartDemo: () => void;
+  onOpenPracticeHub?: () => void;
 }
 
 const ACCEPTED_EXTENSIONS = '.pdf,.docx,.doc,.tex,.txt,.json,.md';
@@ -320,6 +322,7 @@ export function UploadScreen({
   onFillSampleFiles,
   onStartExam,
   onQuickStartDemo,
+  onOpenPracticeHub,
 }: UploadScreenProps) {
   const canStart = Boolean(examFile && answerKeyFile);
   const isTsa = examType === 'tsa';
@@ -377,6 +380,50 @@ export function UploadScreen({
           </p>
         </div>
       </section>
+
+      {/* Transition Gateway Banner to Practice Hub (/phong-luyen-thi) */}
+      {onOpenPracticeHub && (
+        <section
+          aria-label="Chuyển sang Phòng Luyện Thi kho đề thật"
+          className="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-indigo-200/90 bg-gradient-to-r from-blue-50/85 via-white to-teal-50/85 p-5 shadow-xs sm:flex-row sm:items-center dark:border-slate-700/90 dark:from-blue-950/35 dark:via-slate-900 dark:to-teal-950/35"
+        >
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-xs dark:bg-white dark:text-slate-900">
+              <Library className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold tracking-wide text-emerald-800 uppercase dark:bg-emerald-950/80 dark:text-emerald-300">
+                  Kho đề Dạy Thêm · Mới
+                </span>
+                <span className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  3 đề THPT (22 câu) + 3 đề TSA (40 câu)
+                </span>
+              </div>
+              <h2 className="mt-1 text-base font-bold text-slate-900 dark:text-white">
+                Muốn luyện thi ngay với kho đề thật có sẵn hình vẽ &amp; lời giải?
+              </h2>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                Truy cập Phòng Luyện Thi lấy trực tiếp từ bộ đề{' '}
+                <span className="font-mono font-medium">
+                  bo-de-toan-thpt-tsa
+                </span>
+                : đầy đủ bảng biến thiên, đồ thị, hình không gian SVG và lưu
+                lịch sử điểm cá nhân.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenPracticeHub}
+            className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 dark:focus-visible:ring-white dark:focus-visible:ring-offset-slate-900"
+          >
+            Chuyển sang Phòng Luyện Thi
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </section>
+      )}
 
       {/* STEP 1: Exam Type Selector */}
       <section aria-labelledby="step-1-heading" className="mt-8">
@@ -519,10 +566,10 @@ export function UploadScreen({
                 {tsaSummary.durationMinutes} phút cố định
               </span>
               <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                {tsaSummary.questionCount} câu mẫu (chuẩn {tsaSummary.officialQuestionCount})
+                {tsaSummary.questionCount} câu chuẩn thật
               </span>
               <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                Thang 40,00đ · 5 dạng
+                Thang 40,00đ · 1,00đ/câu
               </span>
             </div>
 
@@ -700,7 +747,7 @@ export function UploadScreen({
                 {exam.questions.length} câu hỏi
               </span>
               <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                {isTsa ? '5 dạng TSA' : '3 Phần THPT'}
+                {isTsa ? `${tsaFormatCards.length} dạng TSA` : '3 Phần THPT'}
               </span>
               <span
                 className={`inline-flex items-center rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold ${
@@ -744,7 +791,13 @@ export function UploadScreen({
             })}
           </div>
         ) : (
-          <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-5 sm:grid-cols-3 lg:grid-cols-5 dark:border-slate-800">
+          <div
+            className={`mt-5 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-5 dark:border-slate-800 ${
+              tsaFormatCards.length >= 5
+                ? 'sm:grid-cols-3 lg:grid-cols-5'
+                : 'sm:grid-cols-2 lg:grid-cols-4'
+            }`}
+          >
             {tsaFormatCards.map((item) => {
               const Icon = item.icon;
               return (

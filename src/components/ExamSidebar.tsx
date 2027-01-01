@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Award,
+  BookOpen,
   CheckCheck,
   Clock,
   FileText,
@@ -29,6 +30,7 @@ type PaletteFilter = 'all' | 'unanswered' | 'review' | 'stuck';
 interface ExamSidebarProps {
   exam: Exam;
   examType: ExamType;
+  examOrigin: 'upload' | 'practice';
   answers: UserAnswers;
   markers: QuestionMarkerMap;
   viewMode: ExamViewMode;
@@ -56,6 +58,7 @@ export function formatClock(totalSeconds: number): string {
 export function ExamSidebar({
   exam,
   examType,
+  examOrigin,
   answers,
   markers,
   viewMode,
@@ -236,62 +239,70 @@ export function ExamSidebar({
             Không có câu hỏi nào thuộc mục này.
           </p>
         ) : (
-          exam.parts.map((part) => {
-            const partQuestions = exam.questions.filter(
-              (q) => q.part === part.part && matchesPaletteFilter(q),
-            );
-            if (partQuestions.length === 0) return null;
+          <div
+            className={
+              closeOnSelect
+                ? 'space-y-3'
+                : 'sidebar-scroll max-h-[268px] space-y-3 overflow-y-auto pr-1'
+            }
+          >
+            {exam.parts.map((part) => {
+              const partQuestions = exam.questions.filter(
+                (q) => q.part === part.part && matchesPaletteFilter(q),
+              );
+              if (partQuestions.length === 0) return null;
 
-            return (
-              <div key={part.part}>
-                <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-                  <span>
-                    {exam.parts.length > 1
-                      ? `Phần ${part.roman} · ${part.shortTitle}`
-                      : part.shortTitle}
-                  </span>
-                  <span className="font-mono">{partQuestions.length}</span>
+              return (
+                <div key={part.part}>
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+                    <span>
+                      {exam.parts.length > 1
+                        ? `Phần ${part.roman} · ${part.shortTitle}`
+                        : part.shortTitle}
+                    </span>
+                    <span className="font-mono">{partQuestions.length}</span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {partQuestions.map((q) => {
+                      const marker = markers[q.id];
+                      const markerLabel =
+                        marker === 'review'
+                          ? ' (đánh dấu xem lại)'
+                          : marker === 'stuck'
+                            ? ' (chưa làm được)'
+                            : '';
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => {
+                            onJumpToQuestion(q);
+                            if (closeOnSelect) setMobilePaletteOpen(false);
+                          }}
+                          aria-label={`Đi tới Câu ${q.number}${markerLabel}`}
+                          className={`relative inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border font-mono text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 lg:min-h-9 dark:focus-visible:ring-blue-400 dark:focus-visible:ring-offset-slate-900 ${getQuestionButtonClass(q)}`}
+                        >
+                          {q.number}
+                          {marker === 'review' && (
+                            <span
+                              title="Cần xem lại"
+                              className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900"
+                            />
+                          )}
+                          {marker === 'stuck' && (
+                            <span
+                              title="Chưa làm được"
+                              className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-violet-500 ring-2 ring-white dark:ring-slate-900"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {partQuestions.map((q) => {
-                    const marker = markers[q.id];
-                    const markerLabel =
-                      marker === 'review'
-                        ? ' (đánh dấu xem lại)'
-                        : marker === 'stuck'
-                          ? ' (chưa làm được)'
-                          : '';
-                    return (
-                      <button
-                        key={q.id}
-                        type="button"
-                        onClick={() => {
-                          onJumpToQuestion(q);
-                          if (closeOnSelect) setMobilePaletteOpen(false);
-                        }}
-                        aria-label={`Đi tới Câu ${q.number}${markerLabel}`}
-                        className={`relative inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border font-mono text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 lg:min-h-9 dark:focus-visible:ring-blue-400 dark:focus-visible:ring-offset-slate-900 ${getQuestionButtonClass(q)}`}
-                      >
-                        {q.number}
-                        {marker === 'review' && (
-                          <span
-                            title="Cần xem lại"
-                            className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900"
-                          />
-                        )}
-                        {marker === 'stuck' && (
-                          <span
-                            title="Chưa làm được"
-                            className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-violet-500 ring-2 ring-white dark:ring-slate-900"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
 
         {/* Legend */}
@@ -408,11 +419,11 @@ export function ExamSidebar({
 
           {/* Progress & Palette Card */}
           <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            {/* Uploaded files mini pill */}
-            {examFile && (
+            {/* Source / Uploaded files mini pill */}
+            {examOrigin === 'practice' ? (
               <div className="mb-2.5 rounded-xl border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-                <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
-                  <FileText
+                <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
+                  <BookOpen
                     className={`h-3.5 w-3.5 shrink-0 ${
                       isTsa
                         ? 'text-teal-600 dark:text-teal-400'
@@ -420,19 +431,41 @@ export function ExamSidebar({
                     }`}
                     aria-hidden="true"
                   />
-                  <span className="truncate" title={examFile.name}>
-                    {examFile.name}
+                  <span className="truncate">
+                    {exam.meta.sessionLabel ?? exam.meta.organization}
+                    {exam.meta.code ? ` · ${exam.meta.code}` : ''}
                   </span>
                 </div>
-                {answerKeyFile && (
-                  <p
-                    className="mt-0.5 truncate pl-5 text-slate-500 dark:text-slate-400"
-                    title={answerKeyFile.name}
-                  >
-                    Đáp án: {answerKeyFile.name}
-                  </p>
-                )}
+                <p className="mt-0.5 truncate pl-5 text-slate-500 dark:text-slate-400">
+                  {exam.meta.sourceTag ?? 'Kho đề Phòng Luyện Thi'}
+                </p>
               </div>
+            ) : (
+              examFile && (
+                <div className="mb-2.5 rounded-xl border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                  <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                    <FileText
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isTsa
+                          ? 'text-teal-600 dark:text-teal-400'
+                          : 'text-blue-600 dark:text-blue-400'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate" title={examFile.name}>
+                      {examFile.name}
+                    </span>
+                  </div>
+                  {answerKeyFile && (
+                    <p
+                      className="mt-0.5 truncate pl-5 text-slate-500 dark:text-slate-400"
+                      title={answerKeyFile.name}
+                    >
+                      Đáp án: {answerKeyFile.name}
+                    </p>
+                  )}
+                </div>
+              )
             )}
 
             {/* Progress bar */}
@@ -519,8 +552,17 @@ export function ExamSidebar({
                     onClick={onBackToUpload}
                     className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
-                    <Upload className="h-4 w-4" aria-hidden="true" />
-                    Nạp bộ đề mới
+                    {examOrigin === 'practice' ? (
+                      <>
+                        <BookOpen className="h-4 w-4" aria-hidden="true" />
+                        Quay lại Phòng luyện thi
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="h-4 w-4" aria-hidden="true" />
+                        Nạp bộ đề mới
+                      </>
+                    )}
                   </button>
                 </>
               )}

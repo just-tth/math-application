@@ -64,6 +64,10 @@ export function DragDropCard({
     (chip) => !placedChipIds.has(chip.id),
   );
   const placedCount = placedChipIds.size;
+  const distractorCount = Math.max(
+    0,
+    question.chips.length - question.slots.length,
+  );
 
   const activeSelectedChip =
     selectedChipId && !placedChipIds.has(selectedChipId)
@@ -363,7 +367,11 @@ export function DragDropCard({
           ) : (
             <p className="mb-2.5 text-xs text-slate-500 dark:text-slate-400">
               Kéo thẻ thả vào ô trống, hoặc bấm chọn một thẻ rồi bấm vào ô cần
-              điền (có 1 thẻ nhiễu).
+              điền
+              {distractorCount > 0
+                ? ` (có ${distractorCount} thẻ nhiễu)`
+                : ''}
+              .
             </p>
           )}
 

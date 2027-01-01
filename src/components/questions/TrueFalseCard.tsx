@@ -111,6 +111,10 @@ export function TrueFalseCard({
               const selected = selections[stmt.key];
               const stmtResult = result?.statementResults?.[stmt.key];
               const stmtHighlightKey = `${question.id}:stmt:${stmt.key}`;
+              const stmtBadgeLabel =
+                question.labelStyle === 'number'
+                  ? `(${stmt.key})`
+                  : `${stmt.key})`;
 
               const rowBg = (() => {
                 if (!isReview || !stmtResult) {
@@ -170,7 +174,7 @@ export function TrueFalseCard({
                         onChange={() =>
                           onSelect(question.id, stmt.key, cellValue)
                         }
-                        aria-label={`Câu ${question.number} ý ${stmt.key} - ${labelText}`}
+                        aria-label={`Câu ${question.number} ý ${stmtBadgeLabel} - ${labelText}`}
                         className="peer sr-only"
                       />
                       <span
@@ -201,8 +205,8 @@ export function TrueFalseCard({
                 <tr key={stmt.key} className={`transition-colors ${rowBg}`}>
                   <td className="px-2.5 py-3 align-middle sm:px-4">
                     <div className="flex items-start gap-2 sm:gap-2.5">
-                      <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 font-mono text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        {stmt.key})
+                      <span className="mt-0.5 inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 px-1 font-mono text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        {stmtBadgeLabel}
                       </span>
                       <div className="exam-option-text min-w-0 flex-1 break-words leading-relaxed text-slate-800 dark:text-slate-100">
                         <MathText

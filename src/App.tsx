@@ -380,6 +380,22 @@ export default function App() {
     [],
   );
 
+  const handleChangeShortAnswerBlank = useCallback(
+    (questionId: string, blankId: string, value: string) => {
+      setAnswers((prev) => ({
+        ...prev,
+        shortAnswerBlanks: {
+          ...prev.shortAnswerBlanks,
+          [questionId]: {
+            ...(prev.shortAnswerBlanks[questionId] ?? {}),
+            [blankId]: value,
+          },
+        },
+      }));
+    },
+    [],
+  );
+
   const handlePlaceDragChip = useCallback(
     (questionId: string, slotId: string, chipId: string) => {
       setAnswers((prev) => {
@@ -743,6 +759,9 @@ export default function App() {
             question={question}
             value={answers.shortAnswer[question.id] ?? ''}
             onChange={handleChangeShortAnswer}
+            blankValues={answers.shortAnswerBlanks[question.id]}
+            onChangeBlank={handleChangeShortAnswerBlank}
+            scoringMode={exam.meta.scoringMode}
             marker={marker}
             onToggleMarker={handleToggleMarker}
             isReview={isReview}
@@ -1029,6 +1048,7 @@ export default function App() {
             <ExamSidebar
               exam={exam}
               examType={examType}
+              examOrigin="upload"
               answers={answers}
               markers={markers}
               viewMode={viewMode}
