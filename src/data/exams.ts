@@ -1,14 +1,50 @@
 import type { Exam, ExamType, UploadedFileInfo } from '../types/exam';
-import { THPT_EXAM } from './thptExam';
-import { TSA_EXAM } from './tsaExam';
+import {
+  THPT_EXAM_01,
+  THPT_EXAM_02,
+  THPT_EXAM_03,
+  THPT_EXAM_BANK,
+} from './bank/thpt';
+import {
+  TSA_EXAM_01,
+  TSA_EXAM_02,
+  TSA_EXAM_03,
+  TSA_EXAM_BANK,
+} from './bank/tsa';
 
-export { THPT_EXAM } from './thptExam';
-export { TSA_EXAM } from './tsaExam';
+export {
+  THPT_EXAM_01,
+  THPT_EXAM_02,
+  THPT_EXAM_03,
+  THPT_EXAM_BANK,
+  TSA_EXAM_01,
+  TSA_EXAM_02,
+  TSA_EXAM_03,
+  TSA_EXAM_BANK,
+};
+
+export const THPT_EXAM: Exam = THPT_EXAM_01;
+export const TSA_EXAM: Exam = TSA_EXAM_01;
 
 export const EXAMS_BY_TYPE: Record<ExamType, Exam> = {
-  thpt: THPT_EXAM,
-  tsa: TSA_EXAM,
+  thpt: THPT_EXAM_01,
+  tsa: TSA_EXAM_01,
 };
+
+export const EXAM_BANKS_BY_TYPE: Record<ExamType, Exam[]> = {
+  thpt: THPT_EXAM_BANK,
+  tsa: TSA_EXAM_BANK,
+};
+
+export const ALL_BANK_EXAMS: Exam[] = [...THPT_EXAM_BANK, ...TSA_EXAM_BANK];
+
+const EXAM_BY_ID = new Map<string, Exam>(
+  ALL_BANK_EXAMS.map((exam) => [exam.meta.id, exam]),
+);
+
+export function getBankExamById(id: string): Exam | undefined {
+  return EXAM_BY_ID.get(id);
+}
 
 export interface SampleFilePair {
   examFile: UploadedFileInfo;
@@ -18,29 +54,29 @@ export interface SampleFilePair {
 export const SAMPLE_FILES_BY_TYPE: Record<ExamType, SampleFilePair> = {
   thpt: {
     examFile: {
-      name: 'De_Thi_Thu_THPT_Toan_2025_Ma0101.pdf',
+      name: 'De_THPT_01.pdf',
       size: 512_640,
       type: 'application/pdf',
       isSample: true,
     },
     answerKeyFile: {
-      name: 'Dap_An_THPT_Toan_2025_Ma0101.docx',
-      size: 164_800,
-      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      name: 'Huong_Dan_Giai_THPT_01.pdf',
+      size: 284_160,
+      type: 'application/pdf',
       isSample: true,
     },
   },
   tsa: {
     examFile: {
-      name: 'De_Thi_Thu_TSA_Tu_Duy_Toan_HUST_2026.pdf',
-      size: 628_224,
+      name: 'De_TSA_01.pdf',
+      size: 648_960,
       type: 'application/pdf',
       isSample: true,
     },
     answerKeyFile: {
-      name: 'Dap_An_TSA_Tu_Duy_Toan_HUST_2026.docx',
-      size: 188_416,
-      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      name: 'Huong_Dan_Giai_TSA_01.pdf',
+      size: 362_496,
+      type: 'application/pdf',
       isSample: true,
     },
   },
@@ -66,14 +102,14 @@ export const EXAM_TYPE_SUMMARIES: Record<ExamType, ExamTypeSummary> = {
     title: 'THPT Quốc gia — Môn Toán',
     organization: 'Bộ GD&ĐT',
     durationMinutes: 90,
-    questionCount: THPT_EXAM.questions.length,
-    officialQuestionCount: THPT_EXAM.meta.officialQuestionCount,
-    totalPoints: THPT_EXAM.meta.totalPoints,
+    questionCount: THPT_EXAM_01.questions.length,
+    officialQuestionCount: THPT_EXAM_01.meta.officialQuestionCount,
+    totalPoints: THPT_EXAM_01.meta.totalPoints,
     scoringLabel: 'Thang 10,00đ · Bậc thang Đúng/Sai',
     formatHighlights: [
-      'Phần I: 12 câu ABCD (0,25đ/câu)',
-      'Phần II: 4 câu Đúng/Sai 4 ý (bậc thang 0,1 → 1,0đ)',
-      'Phần III: 6 câu Trả lời ngắn (0,50đ/câu)',
+      'Phần I: 12 câu Trắc nghiệm ABCD (0,25đ/câu = 3,00đ)',
+      'Phần II: 4 câu Đúng/Sai 4 ý a–d (bậc thang 0,1 → 1,0đ = 4,00đ)',
+      'Phần III: 6 câu Trả lời ngắn (0,50đ/câu = 3,00đ)',
     ],
   },
   tsa: {
@@ -82,14 +118,14 @@ export const EXAM_TYPE_SUMMARIES: Record<ExamType, ExamTypeSummary> = {
     title: 'TSA — Tư duy Toán học',
     organization: 'ĐHBK Hà Nội (HUST)',
     durationMinutes: 60,
-    questionCount: TSA_EXAM.questions.length,
-    officialQuestionCount: TSA_EXAM.meta.officialQuestionCount,
-    totalPoints: TSA_EXAM.meta.totalPoints,
+    questionCount: TSA_EXAM_01.questions.length,
+    officialQuestionCount: TSA_EXAM_01.meta.officialQuestionCount,
+    totalPoints: TSA_EXAM_01.meta.totalPoints,
     scoringLabel: 'Thang 40,00đ · Chấm All-or-Nothing',
     formatHighlights: [
-      'Đủ 5 dạng thi máy: ABCD, Chọn nhiều, Đúng/Sai, Trả lời ngắn, Kéo thả',
-      'Đề mẫu tinh gọn 20 câu × 2,00đ (chuẩn thật 40 câu / 60 phút)',
-      'Đúng toàn bộ các ý trong câu mới đạt trọn điểm',
+      'Chuẩn thật 40 câu × 1,00đ trong 60 phút cố định',
+      'Đủ các dạng thi máy: ABCD, Chọn nhiều, Đúng/Sai 2–4 ý, Điền đáp số 1–2 ô, Kéo thả ô trống',
+      'Đúng toàn bộ các ý trong câu mới đạt trọn 1,00 điểm',
     ],
   },
 };

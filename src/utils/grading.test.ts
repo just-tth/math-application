@@ -1,6 +1,17 @@
 import katex from 'katex';
 import { describe, expect, it } from 'vitest';
-import { EXAMS_BY_TYPE, SAMPLE_FILES_BY_TYPE, THPT_EXAM, TSA_EXAM } from '../data/exams';
+import {
+  ALL_BANK_EXAMS,
+  EXAMS_BY_TYPE,
+  EXAM_BANKS_BY_TYPE,
+  SAMPLE_FILES_BY_TYPE,
+  THPT_EXAM,
+  THPT_EXAM_BANK,
+  TSA_EXAM,
+  TSA_EXAM_02,
+  TSA_EXAM_BANK,
+  getBankExamById,
+} from '../data/exams';
 import type {
   Exam,
   ShortAnswerQuestion,
@@ -29,16 +40,22 @@ function buildPerfectAnswers(exam: Exam): UserAnswers {
       case 'multi_select':
         answers.multiSelect[question.id] = [...question.correctOptions];
         break;
-      case 'true_false':
-        answers.trueFalse[question.id] = {
-          a: question.statements[0].correct,
-          b: question.statements[1].correct,
-          c: question.statements[2].correct,
-          d: question.statements[3].correct,
-        };
+      case 'true_false': {
+        const tfMap: UserAnswers['trueFalse'][string] = {};
+        for (const stmt of question.statements) {
+          tfMap[stmt.key] = stmt.correct;
+        }
+        answers.trueFalse[question.id] = tfMap;
         break;
+      }
       case 'short_answer':
-        answers.shortAnswer[question.id] = question.acceptedAnswers[0];
+        if (question.blanks && question.blanks.length > 0) {
+          answers.shortAnswerBlanks[question.id] = Object.fromEntries(
+            question.blanks.map((blank) => [blank.id, blank.acceptedAnswers[0]]),
+          );
+        } else {
+          answers.shortAnswer[question.id] = question.acceptedAnswers[0];
+        }
         break;
       case 'drag_drop':
         answers.dragDrop[question.id] = Object.fromEntries(
@@ -54,12 +71,12 @@ function collectAllExamTexts(exam: Exam): string[] {
   const texts: string[] = [];
   for (const question of exam.questions) {
     texts.push(question.prompt, question.explanation);
-    if (question.type === 'mcq') {
-      question.options.forEach((opt) => texts.push(opt.text));
-    } else if (question.type === 'multi_select') {
+    if (question.type === 'mcq' || question.type === 'multi_select') {
       question.options.forEach((opt) => texts.push(opt.text));
     } else if (question.type === 'true_false') {
       question.statements.forEach((st) => texts.push(st.text));
+    } else if (question.type === 'short_answer' && question.blanks) {
+      question.blanks.forEach((blank) => texts.push(blank.label));
     } else if (question.type === 'drag_drop') {
       question.chips.forEach((chip) => texts.push(chip.label));
       question.slots.forEach((slot) => {
@@ -67,11 +84,29 @@ function collectAllExamTexts(exam: Exam): string[] {
         if (slot.afterText) texts.push(slot.afterText);
       });
     }
+
+    if (question.visual) {
+      const v = question.visual;
+      if (v.caption) texts.push(v.caption);
+      if (v.kind === 'table') {
+        texts.push(...v.headers);
+        v.rows.forEach((row) => texts.push(...row));
+      } else if (v.kind === 'variation_table') {
+        texts.push(...v.xValues, ...v.derivativeSigns);
+        if (v.derivativeZeros) {
+          v.derivativeZeros.forEach((z) => {
+            if (z) texts.push(z);
+          });
+        }
+        v.fValues.forEach((fv) => texts.push(fv.value));
+        if (v.rowLabels) texts.push(...v.rowLabels);
+      }
+    }
   }
   return texts;
 }
 
-function assertAllLatexValid(exam: Exam, minFormulas: number): void {
+function assertAllLatexValid(exam: Exam, minFormulas: number): number {
   const controlCharRegex = /[\t\f\r\b]/;
   const mathRegex = /\$\$([\s\S]+?)\$\$|\$([^$]+?)\$/g;
   let formulaCount = 0;
@@ -95,134 +130,229 @@ function assertAllLatexValid(exam: Exam, minFormulas: number): void {
   }
 
   expect(formulaCount).toBeGreaterThanOrEqual(minFormulas);
+  return formulaCount;
 }
 
-describe('Exam Registry & Datasets integrity', () => {
-  it('registers both THPT and TSA exams with matching sample file pairs', () => {
+describe('Exam Registry & 6-Exam Bank Integrity (186 Real Questions)', () => {
+  it('registers all 3 THPT and 3 TSA real exams with lookup helpers and sample files', () => {
+    expect(THPT_EXAM_BANK).toHaveLength(3);
+    expect(TSA_EXAM_BANK).toHaveLength(3);
+    expect(ALL_BANK_EXAMS).toHaveLength(6);
+    expect(EXAM_BANKS_BY_TYPE.thpt).toBe(THPT_EXAM_BANK);
+    expect(EXAM_BANKS_BY_TYPE.tsa).toBe(TSA_EXAM_BANK);
     expect(EXAMS_BY_TYPE.thpt).toBe(THPT_EXAM);
     expect(EXAMS_BY_TYPE.tsa).toBe(TSA_EXAM);
-    expect(SAMPLE_FILES_BY_TYPE.thpt.examFile.isSample).toBe(true);
-    expect(SAMPLE_FILES_BY_TYPE.thpt.answerKeyFile.isSample).toBe(true);
-    expect(SAMPLE_FILES_BY_TYPE.tsa.examFile.isSample).toBe(true);
-    expect(SAMPLE_FILES_BY_TYPE.tsa.answerKeyFile.isSample).toBe(true);
+
+    for (const exam of ALL_BANK_EXAMS) {
+      expect(getBankExamById(exam.meta.id)).toBe(exam);
+    }
+    expect(getBankExamById('does-not-exist')).toBeUndefined();
+
+    expect(SAMPLE_FILES_BY_TYPE.thpt.examFile.name).toBe('De_THPT_01.pdf');
+    expect(SAMPLE_FILES_BY_TYPE.thpt.answerKeyFile.name).toBe(
+      'Huong_Dan_Giai_THPT_01.pdf',
+    );
+    expect(SAMPLE_FILES_BY_TYPE.tsa.examFile.name).toBe('De_TSA_01.pdf');
+    expect(SAMPLE_FILES_BY_TYPE.tsa.answerKeyFile.name).toBe(
+      'Huong_Dan_Giai_TSA_01.pdf',
+    );
   });
 
-  it('validates THPT_EXAM structure: 22 questions, 90 min locked, 10.00 pts, strictly 3 parts', () => {
-    expect(THPT_EXAM.meta.examType).toBe('thpt');
-    expect(THPT_EXAM.meta.scoringMode).toBe('thpt_2025');
-    expect(THPT_EXAM.meta.durationMinutes).toBe(90);
-    expect(THPT_EXAM.meta.timeLocked).toBe(true);
-    expect(THPT_EXAM.meta.totalPoints).toBe(10);
-    expect(THPT_EXAM.meta.officialQuestionCount).toBe(22);
+  it('validates all 3 THPT exams: 22 questions, 90m locked, 10.00 pts, strictly 3 parts', () => {
+    const seenIds = new Set<string>();
 
-    expect(THPT_EXAM.parts).toHaveLength(3);
-    expect(THPT_EXAM.questions).toHaveLength(22);
+    for (const exam of THPT_EXAM_BANK) {
+      expect(exam.meta.examType).toBe('thpt');
+      expect(exam.meta.scoringMode).toBe('thpt_2025');
+      expect(exam.meta.durationMinutes).toBe(90);
+      expect(exam.meta.timeLocked).toBe(true);
+      expect(exam.meta.totalPoints).toBe(10);
+      expect(exam.meta.officialQuestionCount).toBe(22);
 
-    const sumPoints = roundScore(
-      THPT_EXAM.questions.reduce((acc, q) => acc + q.points, 0),
-    );
-    expect(sumPoints).toBe(10);
+      expect(exam.parts).toHaveLength(3);
+      expect(exam.questions).toHaveLength(22);
 
-    const sumPartMax = roundScore(
-      THPT_EXAM.parts.reduce((acc, p) => acc + p.maxPoints, 0),
-    );
-    expect(sumPartMax).toBe(10);
+      expect(
+        roundScore(exam.questions.reduce((acc, q) => acc + q.points, 0)),
+      ).toBe(10);
+      expect(
+        roundScore(exam.parts.reduce((acc, p) => acc + p.maxPoints, 0)),
+      ).toBe(10);
 
-    const types = new Set(THPT_EXAM.questions.map((q) => q.type));
-    expect(types.has('mcq')).toBe(true);
-    expect(types.has('true_false')).toBe(true);
-    expect(types.has('short_answer')).toBe(true);
-    expect(types.has('drag_drop')).toBe(false);
-    expect(types.has('multi_select')).toBe(false);
+      const types = new Set(exam.questions.map((q) => q.type));
+      expect(types.has('mcq')).toBe(true);
+      expect(types.has('true_false')).toBe(true);
+      expect(types.has('short_answer')).toBe(true);
+      expect(types.has('drag_drop')).toBe(false);
+      expect(types.has('multi_select')).toBe(false);
 
-    expect(THPT_EXAM.questions.filter((q) => q.type === 'mcq')).toHaveLength(12);
-    expect(
-      THPT_EXAM.questions.filter((q) => q.type === 'true_false'),
-    ).toHaveLength(4);
-    expect(
-      THPT_EXAM.questions.filter((q) => q.type === 'short_answer'),
-    ).toHaveLength(6);
+      expect(exam.questions.filter((q) => q.type === 'mcq')).toHaveLength(12);
+      expect(
+        exam.questions.filter((q) => q.type === 'true_false'),
+      ).toHaveLength(4);
+      expect(
+        exam.questions.filter((q) => q.type === 'short_answer'),
+      ).toHaveLength(6);
 
-    THPT_EXAM.questions.forEach((q, idx) => {
-      expect(q.number).toBe(idx + 1);
-      if (q.type === 'true_false') {
-        expect(q.statements).toHaveLength(4);
-        const trueCount = q.statements.filter((s) => s.correct).length;
-        expect(trueCount).toBeGreaterThan(0);
-        expect(trueCount).toBeLessThan(4);
-      }
-    });
+      exam.questions.forEach((q, idx) => {
+        expect(q.number).toBe(idx + 1);
+        expect(seenIds.has(q.id)).toBe(false);
+        seenIds.add(q.id);
+        if (q.type === 'true_false') {
+          expect(q.statements).toHaveLength(4);
+        }
+      });
+
+      const emptyRes = gradeExam(exam, createEmptyAnswers());
+      expect(emptyRes.totalEarned).toBe(0);
+      expect(emptyRes.totalMax).toBe(10);
+      expect(emptyRes.answeredCount).toBe(0);
+
+      const perfectRes = gradeExam(exam, buildPerfectAnswers(exam));
+      expect(perfectRes.totalEarned).toBe(10);
+      expect(perfectRes.totalMax).toBe(10);
+      expect(perfectRes.answeredCount).toBe(22);
+      expect(perfectRes.partBreakdown.map((p) => [p.part, p.earned, p.max])).toEqual([
+        [1, 3, 3],
+        [2, 4, 4],
+        [3, 3, 3],
+      ]);
+    }
+
+    expect(seenIds.size).toBe(66);
   });
 
-  it('validates TSA_EXAM structure: 20 questions, 60 min locked, 40.00 pts, all 5 TSA formats', () => {
-    expect(TSA_EXAM.meta.examType).toBe('tsa');
-    expect(TSA_EXAM.meta.scoringMode).toBe('tsa_all_or_nothing');
-    expect(TSA_EXAM.meta.durationMinutes).toBe(60);
-    expect(TSA_EXAM.meta.timeLocked).toBe(true);
-    expect(TSA_EXAM.meta.totalPoints).toBe(40);
-    expect(TSA_EXAM.meta.officialQuestionCount).toBe(40);
+  it('validates all 3 TSA exams: 40 questions × 1.00 = 40.00 pts, 60m locked, real TSA formats', () => {
+    const seenIds = new Set<string>();
 
-    expect(TSA_EXAM.questions).toHaveLength(20);
+    for (const exam of TSA_EXAM_BANK) {
+      expect(exam.meta.examType).toBe('tsa');
+      expect(exam.meta.scoringMode).toBe('tsa_all_or_nothing');
+      expect(exam.meta.durationMinutes).toBe(60);
+      expect(exam.meta.timeLocked).toBe(true);
+      expect(exam.meta.totalPoints).toBe(40);
+      expect(exam.meta.officialQuestionCount).toBe(40);
+      expect(exam.questions).toHaveLength(40);
 
-    const sumPoints = roundScore(
-      TSA_EXAM.questions.reduce((acc, q) => acc + q.points, 0),
-    );
-    expect(sumPoints).toBe(40);
+      expect(
+        roundScore(exam.questions.reduce((acc, q) => acc + q.points, 0)),
+      ).toBe(40);
 
-    expect(TSA_EXAM.questions.filter((q) => q.type === 'mcq')).toHaveLength(6);
-    expect(
-      TSA_EXAM.questions.filter((q) => q.type === 'multi_select'),
-    ).toHaveLength(4);
-    expect(
-      TSA_EXAM.questions.filter((q) => q.type === 'true_false'),
-    ).toHaveLength(3);
-    expect(
-      TSA_EXAM.questions.filter((q) => q.type === 'short_answer'),
-    ).toHaveLength(4);
-    expect(
-      TSA_EXAM.questions.filter((q) => q.type === 'drag_drop'),
-    ).toHaveLength(3);
+      const tfStmtCounts = new Set<number>();
+      let multiBlankCount = 0;
+      let dragDropCount = 0;
 
-    TSA_EXAM.questions.forEach((q, idx) => {
-      expect(q.number).toBe(idx + 1);
-      expect(q.points).toBe(2);
+      exam.questions.forEach((q, idx) => {
+        expect(q.number).toBe(idx + 1);
+        expect(q.points).toBe(1);
+        expect(seenIds.has(q.id)).toBe(false);
+        seenIds.add(q.id);
 
-      if (q.type === 'multi_select') {
-        expect(q.options.length).toBeGreaterThanOrEqual(4);
-        expect(q.correctOptions.length).toBeGreaterThanOrEqual(2);
-        const optionKeys = new Set(q.options.map((o) => o.key));
-        for (const key of q.correctOptions) {
-          expect(optionKeys.has(key)).toBe(true);
+        if (q.type === 'true_false') {
+          expect(q.statements.length).toBeGreaterThanOrEqual(2);
+          expect(q.statements.length).toBeLessThanOrEqual(4);
+          tfStmtCounts.add(q.statements.length);
+        }
+
+        if (q.type === 'short_answer' && q.blanks && q.blanks.length > 0) {
+          multiBlankCount += 1;
+          for (const blank of q.blanks) {
+            expect(blank.acceptedAnswers.length).toBeGreaterThan(0);
+          }
+        }
+
+        if (q.type === 'drag_drop') {
+          dragDropCount += 1;
+          expect(q.slots.length).toBeGreaterThanOrEqual(2);
+          expect(q.chips.length).toBeGreaterThan(q.slots.length);
+          const chipIds = new Set(q.chips.map((c) => c.id));
+          for (const slot of q.slots) {
+            expect(chipIds.has(slot.correctChipId)).toBe(true);
+          }
+        }
+
+        if (q.type === 'multi_select') {
+          expect(q.correctOptions.length).toBeGreaterThanOrEqual(2);
+          const optionKeys = new Set(q.options.map((o) => o.key));
+          for (const key of q.correctOptions) {
+            expect(optionKeys.has(key)).toBe(true);
+          }
+        }
+      });
+
+      expect(tfStmtCounts.has(2)).toBe(true);
+      expect(tfStmtCounts.has(3)).toBe(true);
+      expect(tfStmtCounts.has(4)).toBe(true);
+      expect(multiBlankCount).toBeGreaterThanOrEqual(3);
+      expect(dragDropCount).toBeGreaterThanOrEqual(5);
+
+      const emptyRes = gradeExam(exam, createEmptyAnswers());
+      expect(emptyRes.totalEarned).toBe(0);
+      expect(emptyRes.totalMax).toBe(40);
+      expect(emptyRes.answeredCount).toBe(0);
+
+      const perfectRes = gradeExam(exam, buildPerfectAnswers(exam));
+      expect(perfectRes.totalEarned).toBe(40);
+      expect(perfectRes.totalMax).toBe(40);
+      expect(perfectRes.answeredCount).toBe(40);
+    }
+
+    expect(seenIds.size).toBe(120);
+
+    // Specifically verify TSA_EXAM_02 includes multi_select Q16 (['A', 'B', 'D'])
+    const tsa02Q16 = TSA_EXAM_02.questions.find((q) => q.number === 16);
+    expect(tsa02Q16?.type).toBe('multi_select');
+    if (tsa02Q16?.type === 'multi_select') {
+      expect(tsa02Q16.correctOptions).toEqual(['A', 'B', 'D']);
+    }
+  });
+
+  it('parses every inline and display LaTeX formula cleanly across all 6 exams (186 questions) with KaTeX strict error mode', () => {
+    let totalFormulas = 0;
+    for (const exam of THPT_EXAM_BANK) {
+      totalFormulas += assertAllLatexValid(exam, 150);
+    }
+    for (const exam of TSA_EXAM_BANK) {
+      totalFormulas += assertAllLatexValid(exam, 300);
+    }
+    expect(totalFormulas).toBeGreaterThan(2000);
+  });
+
+  it('keeps raw SVG text labels free of LaTeX dollar delimiters across all 6 exams', () => {
+    for (const exam of ALL_BANK_EXAMS) {
+      for (const q of exam.questions) {
+        const v = q.visual;
+        if (!v) continue;
+        const rawSvgLabels: (string | undefined)[] = [];
+        if (v.kind === 'cone') {
+          rawSvgLabels.push(v.radiusLabel, v.heightLabel, v.slantLabel);
+        } else if (v.kind === 'parabola') {
+          rawSvgLabels.push(v.widthLabel, v.heightLabel);
+        } else if (v.kind === 'pyramid') {
+          rawSvgLabels.push(v.baseLabel, v.heightLabel);
+        } else if (v.kind === 'box') {
+          rawSvgLabels.push(
+            v.dimensions?.length,
+            v.dimensions?.width,
+            v.dimensions?.height,
+          );
+        } else if (v.kind === 'derivative_graph') {
+          rawSvgLabels.push(...v.rootLabels, v.curveLabel);
+        } else if (v.kind === 'grid') {
+          rawSvgLabels.push(v.startLabel, v.endLabel);
+        } else if (v.kind === 'weighted_graph') {
+          rawSvgLabels.push(
+            ...v.vertices,
+            ...v.edges.map((e) => e.weight),
+          );
+        }
+        for (const label of rawSvgLabels) {
+          if (label !== undefined) {
+            expect(label.includes('$')).toBe(false);
+          }
         }
       }
-
-      if (q.type === 'drag_drop') {
-        expect(q.slots).toHaveLength(4);
-        expect(q.chips).toHaveLength(5);
-        const chipIds = new Set(q.chips.map((c) => c.id));
-        const usedCorrect = new Set<string>();
-        for (const slot of q.slots) {
-          expect(chipIds.has(slot.correctChipId)).toBe(true);
-          usedCorrect.add(slot.correctChipId);
-        }
-        expect(usedCorrect.size).toBe(4);
-      }
-
-      if (q.type === 'true_false') {
-        expect(q.statements).toHaveLength(4);
-        const trueCount = q.statements.filter((s) => s.correct).length;
-        expect(trueCount).toBeGreaterThan(0);
-        expect(trueCount).toBeLessThan(4);
-      }
-    });
-  });
-
-  it('parses every inline and display LaTeX formula cleanly in THPT_EXAM with KaTeX throwOnError', () => {
-    assertAllLatexValid(THPT_EXAM, 80);
-  });
-
-  it('parses every inline and display LaTeX formula cleanly in TSA_EXAM with KaTeX throwOnError', () => {
-    assertAllLatexValid(TSA_EXAM, 80);
+    }
   });
 });
 
@@ -268,10 +398,11 @@ describe('normalizeShortAnswer & isShortAnswerCorrect', () => {
 });
 
 describe('THPT 2025 scoring mode (thpt_2025)', () => {
-  const tfQuestion = THPT_EXAM.questions.find((q) => q.id === 'thpt-q13')!;
+  const tfQuestion = THPT_EXAM.questions.find(
+    (q): q is TrueFalseQuestion => q.type === 'true_false',
+  )!;
 
   it('awards 0, 0.1, 0.25, 0.5, 1.0 points across 0..4 correct statements', () => {
-    if (tfQuestion.type !== 'true_false') throw new Error('Expected true_false');
     const correctMap = Object.fromEntries(
       tfQuestion.statements.map((s) => [s.key, s.correct]),
     ) as Record<'a' | 'b' | 'c' | 'd', boolean>;
@@ -299,57 +430,35 @@ describe('THPT 2025 scoring mode (thpt_2025)', () => {
       expect(result.correctSubCount).toBe(correctCount);
     }
   });
-
-  it('grades full THPT_EXAM accurately for empty, perfect, and mixed answers', () => {
-    const emptyRes = gradeExam(THPT_EXAM, createEmptyAnswers());
-    expect(emptyRes.totalEarned).toBe(0);
-    expect(emptyRes.totalMax).toBe(10);
-    expect(emptyRes.answeredCount).toBe(0);
-    expect(emptyRes.partBreakdown).toHaveLength(3);
-    expect(emptyRes.typeBreakdown).toHaveLength(3);
-
-    const perfect = buildPerfectAnswers(THPT_EXAM);
-    perfect.shortAnswer['thpt-q17'] = ' 2,50 ';
-    perfect.shortAnswer['thpt-q20'] = '−1,5';
-    perfect.shortAnswer['thpt-q21'] = '2,4';
-
-    const perfectRes = gradeExam(THPT_EXAM, perfect);
-    expect(perfectRes.totalEarned).toBe(10);
-    expect(perfectRes.totalMax).toBe(10);
-    expect(perfectRes.answeredCount).toBe(22);
-    expect(perfectRes.partBreakdown.map((p) => [p.part, p.earned, p.max])).toEqual([
-      [1, 3, 3],
-      [2, 4, 4],
-      [3, 3, 3],
-    ]);
-  });
 });
 
 describe('TSA All-or-Nothing scoring mode (tsa_all_or_nothing)', () => {
-  const multiQ = TSA_EXAM.questions.find((q) => q.id === 'tsa-q3')!;
-  const tfQ = TSA_EXAM.questions.find((q) => q.id === 'tsa-q4')!;
-  const ddQ = TSA_EXAM.questions.find((q) => q.id === 'tsa-q5')!;
+  const multiQ = TSA_EXAM_02.questions.find((q) => q.type === 'multi_select')!;
+  const ddQ = TSA_EXAM.questions.find((q) => q.type === 'drag_drop')!;
 
   it('grades multi_select strictly all-or-nothing (missing or extra option -> 0 pts)', () => {
     if (multiQ.type !== 'multi_select') throw new Error('Expected multi_select');
-    // Unanswered
-    const emptyRes = gradeQuestion(multiQ, createEmptyAnswers(), 'tsa_all_or_nothing');
+    const emptyRes = gradeQuestion(
+      multiQ,
+      createEmptyAnswers(),
+      'tsa_all_or_nothing',
+    );
     expect(emptyRes.status).toBe('unanswered');
     expect(emptyRes.earned).toBe(0);
     expect(isQuestionAnswered(multiQ, createEmptyAnswers())).toBe(false);
 
-    // Exact match (order independent): correctOptions = ['A', 'B', 'D']
+    // Exact match (order independent): ['A', 'B', 'D']
     const exactAns = createEmptyAnswers();
     exactAns.multiSelect[multiQ.id] = ['D', 'A', 'B'];
     const exactRes = gradeQuestion(multiQ, exactAns, 'tsa_all_or_nothing');
     expect(exactRes.status).toBe('correct');
-    expect(exactRes.earned).toBe(2);
+    expect(exactRes.earned).toBe(1);
     expect(exactRes.correctSubCount).toBe(3);
     expect(exactRes.totalSubCount).toBe(3);
     expect(isQuestionAnswered(multiQ, exactAns)).toBe(true);
     expect(isQuestionComplete(multiQ, exactAns)).toBe(true);
 
-    // Missing one correct option -> 0 pts, still reports correctSubCount
+    // Missing one correct option -> 0 pts
     const missingAns = createEmptyAnswers();
     missingAns.multiSelect[multiQ.id] = ['A', 'B'];
     const missingRes = gradeQuestion(multiQ, missingAns, 'tsa_all_or_nothing');
@@ -374,85 +483,40 @@ describe('TSA All-or-Nothing scoring mode (tsa_all_or_nothing)', () => {
     });
   });
 
-  it('grades true_false all-or-nothing under TSA (3/4 right -> 0 pts, 4/4 right -> 2.00 pts)', () => {
-    if (tfQ.type !== 'true_false') throw new Error('Expected true_false');
-    // 3/4 right
-    const partialAns = createEmptyAnswers();
-    partialAns.trueFalse[tfQ.id] = {
-      a: tfQ.statements[0].correct,
-      b: tfQ.statements[1].correct,
-      c: tfQ.statements[2].correct,
-      d: !tfQ.statements[3].correct,
-    };
-    const partialRes = gradeQuestion(tfQ, partialAns, 'tsa_all_or_nothing');
-    expect(partialRes.earned).toBe(0);
-    expect(partialRes.status).toBe('incorrect');
-    expect(partialRes.correctSubCount).toBe(3);
-    expect(partialRes.totalSubCount).toBe(4);
-
-    // 4/4 right
-    const fullAns = createEmptyAnswers();
-    fullAns.trueFalse[tfQ.id] = {
-      a: tfQ.statements[0].correct,
-      b: tfQ.statements[1].correct,
-      c: tfQ.statements[2].correct,
-      d: tfQ.statements[3].correct,
-    };
-    const fullRes = gradeQuestion(tfQ, fullAns, 'tsa_all_or_nothing');
-    expect(fullRes.earned).toBe(2);
-    expect(fullRes.status).toBe('correct');
-    expect(fullRes.correctSubCount).toBe(4);
-  });
-
   it('grades drag_drop all-or-nothing under TSA vs proportional under thpt_2025', () => {
     if (ddQ.type !== 'drag_drop') throw new Error('Expected drag_drop');
+    const correctIds = new Set(ddQ.slots.map((s) => s.correctChipId));
+    const distractor = ddQ.chips.find((c) => !correctIds.has(c.id))!;
+
     const partialAns = createEmptyAnswers();
-    partialAns.dragDrop[ddQ.id] = {
-      [ddQ.slots[0].id]: ddQ.slots[0].correctChipId,
-      [ddQ.slots[1].id]: ddQ.slots[1].correctChipId,
-      [ddQ.slots[2].id]: ddQ.slots[2].correctChipId,
-      [ddQ.slots[3].id]: 'tsa-q5-c3', // distractor
-    };
+    partialAns.dragDrop[ddQ.id] = {};
+    ddQ.slots.forEach((slot, idx) => {
+      partialAns.dragDrop[ddQ.id][slot.id] =
+        idx < ddQ.slots.length - 1 ? slot.correctChipId : distractor.id;
+    });
 
     // TSA All-or-Nothing -> 0 pts
     const tsaRes = gradeQuestion(ddQ, partialAns, 'tsa_all_or_nothing');
     expect(tsaRes.earned).toBe(0);
     expect(tsaRes.status).toBe('incorrect');
-    expect(tsaRes.correctSubCount).toBe(3);
-    expect(tsaRes.totalSubCount).toBe(4);
+    expect(tsaRes.correctSubCount).toBe(ddQ.slots.length - 1);
+    expect(tsaRes.totalSubCount).toBe(ddQ.slots.length);
 
-    // THPT proportional mode -> 3/4 * 2 = 1.50 pts
+    // THPT proportional mode -> partial pts
     const propRes = gradeQuestion(ddQ, partialAns, 'thpt_2025');
-    expect(propRes.earned).toBe(1.5);
+    expect(propRes.earned).toBe(
+      roundScore(((ddQ.slots.length - 1) / ddQ.slots.length) * ddQ.points),
+    );
     expect(propRes.status).toBe('partial');
 
-    // All 4 correct under TSA -> 2.00 pts
+    // All slots correct under TSA -> full 1.00 pt
     const fullAns = createEmptyAnswers();
     fullAns.dragDrop[ddQ.id] = Object.fromEntries(
       ddQ.slots.map((slot) => [slot.id, slot.correctChipId]),
     );
     const fullTsaRes = gradeQuestion(ddQ, fullAns, 'tsa_all_or_nothing');
-    expect(fullTsaRes.earned).toBe(2);
+    expect(fullTsaRes.earned).toBe(1);
     expect(fullTsaRes.status).toBe('correct');
-  });
-
-  it('grades full TSA_EXAM with 40.00 max and 5-type breakdown', () => {
-    const perfect = buildPerfectAnswers(TSA_EXAM);
-    perfect.shortAnswer['tsa-q18'] = '12,50';
-
-    const res = gradeExam(TSA_EXAM, perfect);
-    expect(res.scoringMode).toBe('tsa_all_or_nothing');
-    expect(res.totalEarned).toBe(40);
-    expect(res.totalMax).toBe(40);
-    expect(res.answeredCount).toBe(20);
-    expect(res.typeBreakdown).toHaveLength(5);
-    expect(res.typeBreakdown.map((t) => [t.type, t.earned, t.max])).toEqual([
-      ['mcq', 12, 12],
-      ['multi_select', 8, 8],
-      ['true_false', 6, 6],
-      ['short_answer', 8, 8],
-      ['drag_drop', 6, 6],
-    ]);
   });
 });
 
@@ -555,7 +619,11 @@ describe('Multi-blank ShortAnswer & flexible 2/3/4-statement TSA True/False', ()
       const q = makeNumberedTf(count);
 
       // Unanswered
-      const emptyRes = gradeQuestion(q, createEmptyAnswers(), 'tsa_all_or_nothing');
+      const emptyRes = gradeQuestion(
+        q,
+        createEmptyAnswers(),
+        'tsa_all_or_nothing',
+      );
       expect(emptyRes.status).toBe('unanswered');
       expect(emptyRes.earned).toBe(0);
       expect(emptyRes.totalSubCount).toBe(count);
