@@ -1,35 +1,45 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   Award,
   CheckCheck,
   Clock,
   FileText,
   Flag,
   LayoutGrid,
+  Lock,
   RotateCcw,
   Upload,
   X,
 } from 'lucide-react';
 import type {
   Exam,
+  ExamType,
+  ExamViewMode,
   GradingResult,
   Question,
+  QuestionMarkerMap,
   UploadedFileInfo,
   UserAnswers,
 } from '../types/exam';
 import { isQuestionAnswered, isQuestionComplete } from '../utils/grading';
 
+type PaletteFilter = 'all' | 'unanswered' | 'review' | 'stuck';
+
 interface ExamSidebarProps {
   exam: Exam;
+  examType: ExamType;
   answers: UserAnswers;
-  flaggedIds: Set<string>;
+  markers: QuestionMarkerMap;
+  viewMode: ExamViewMode;
+  activeQuestionId: string | null;
   secondsLeft: number;
   elapsedSeconds: number;
   isReview: boolean;
   gradingResult: GradingResult | null;
   examFile: UploadedFileInfo | null;
   answerKeyFile: UploadedFileInfo | null;
-  onJumpToQuestion: (questionNumber: number) => void;
+  onJumpToQuestion: (question: Question) => void;
   onOpenSubmitModal: () => void;
   onRetryExam: () => void;
   onBackToUpload: () => void;
@@ -45,8 +55,11 @@ export function formatClock(totalSeconds: number): string {
 
 export function ExamSidebar({
   exam,
+  examType,
   answers,
-  flaggedIds,
+  markers,
+  viewMode,
+  activeQuestionId,
   secondsLeft,
   elapsedSeconds,
   isReview,
@@ -60,6 +73,8 @@ export function ExamSidebar({
   onScrollToResult,
 }: ExamSidebarProps) {
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
+  const [paletteFilter, setPaletteFilter] = useState<PaletteFilter>('all');
+  const isTsa = examType === 'tsa';
 
   useEffect(() => {
     if (!mobilePaletteOpen) return;
@@ -70,20 +85,43 @@ export function ExamSidebar({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobilePaletteOpen]);
 
+  const totalQuestions = exam.questions.length;
   const answeredCount = exam.questions.reduce(
     (acc, q) => acc + (isQuestionAnswered(q, answers) ? 1 : 0),
     0,
   );
-  const totalQuestions = exam.questions.length;
+  const unansweredCount = totalQuestions - answeredCount;
+  const reviewCount = exam.questions.reduce(
+    (acc, q) => acc + (markers[q.id] === 'review' ? 1 : 0),
+    0,
+  );
+  const stuckCount = exam.questions.reduce(
+    (acc, q) => acc + (markers[q.id] === 'stuck' ? 1 : 0),
+    0,
+  );
   const progressPercent = Math.round((answeredCount / totalQuestions) * 100);
-  const flaggedCount = flaggedIds.size;
+
+  const matchesPaletteFilter = (q: Question): boolean => {
+    switch (paletteFilter) {
+      case 'unanswered':
+        return !isQuestionAnswered(q, answers);
+      case 'review':
+        return markers[q.id] === 'review';
+      case 'stuck':
+        return markers[q.id] === 'stuck';
+      default:
+        return true;
+    }
+  };
 
   const timerTone = (() => {
     if (isReview) {
       return {
         box: 'border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60',
         text: 'text-slate-900 dark:text-white',
-        icon: 'text-blue-600 dark:text-blue-400',
+        icon: isTsa
+          ? 'text-teal-700 dark:text-teal-400'
+          : 'text-blue-600 dark:text-blue-400',
         pill: 'text-slate-900 dark:text-slate-100',
       };
     }
@@ -106,23 +144,31 @@ export function ExamSidebar({
     return {
       box: 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900',
       text: 'text-slate-900 dark:text-white',
-      icon: 'text-blue-600 dark:text-blue-400',
+      icon: isTsa
+        ? 'text-teal-700 dark:text-teal-400'
+        : 'text-blue-600 dark:text-blue-400',
       pill: 'text-slate-900 dark:text-slate-100',
     };
   })();
 
   const getQuestionButtonClass = (q: Question) => {
+    const isActiveInSingle =
+      viewMode === 'single' && activeQuestionId === q.id;
+    const activeRing = isActiveInSingle
+      ? 'ring-2 ring-slate-900 ring-offset-1 dark:ring-white dark:ring-offset-slate-900'
+      : '';
+
     if (isReview && gradingResult) {
       const qResult = gradingResult.resultsByQuestionId[q.id];
       switch (qResult?.status) {
         case 'correct':
-          return 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500';
+          return `border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500 ${activeRing}`;
         case 'partial':
-          return 'border-amber-500 bg-amber-100 text-amber-900 hover:bg-amber-200 dark:border-amber-500/80 dark:bg-amber-950/70 dark:text-amber-200';
+          return `border-amber-500 bg-amber-100 text-amber-900 hover:bg-amber-200 dark:border-amber-500/80 dark:bg-amber-950/70 dark:text-amber-200 ${activeRing}`;
         case 'incorrect':
-          return 'border-rose-600 bg-rose-600 text-white hover:bg-rose-700 dark:border-rose-500 dark:bg-rose-600 dark:hover:bg-rose-500';
+          return `border-rose-600 bg-rose-600 text-white hover:bg-rose-700 dark:border-rose-500 dark:bg-rose-600 dark:hover:bg-rose-500 ${activeRing}`;
         default:
-          return 'border-dashed border-slate-300 bg-slate-50 text-slate-500 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400';
+          return `border-dashed border-slate-300 bg-slate-50 text-slate-500 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400 ${activeRing}`;
       }
     }
 
@@ -130,101 +176,173 @@ export function ExamSidebar({
     const complete = isQuestionComplete(q, answers);
 
     if (complete) {
-      return 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700 dark:border-blue-500 dark:bg-blue-600 dark:hover:bg-blue-500';
+      return isTsa
+        ? `border-teal-700 bg-teal-700 text-white hover:bg-teal-800 dark:border-teal-500 dark:bg-teal-600 dark:hover:bg-teal-500 ${activeRing}`
+        : `border-blue-600 bg-blue-600 text-white hover:bg-blue-700 dark:border-blue-500 dark:bg-blue-600 dark:hover:bg-blue-500 ${activeRing}`;
     }
     if (answered) {
-      return 'border-blue-400 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-500/80 dark:bg-blue-950/60 dark:text-blue-200';
+      return isTsa
+        ? `border-teal-400 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-500/80 dark:bg-teal-950/60 dark:text-teal-200 ${activeRing}`
+        : `border-blue-400 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-500/80 dark:bg-blue-950/60 dark:text-blue-200 ${activeRing}`;
     }
-    return 'border-slate-200 bg-white text-slate-700 hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-blue-500 dark:hover:text-blue-300';
+    return `border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-500 ${activeRing}`;
   };
 
-  const renderPaletteSections = (closeOnSelect: boolean) => (
-    <div className="space-y-3">
-      {exam.parts.map((part) => {
-        const partQuestions = exam.questions.filter(
-          (q) => q.part === part.part,
-        );
-        return (
-          <div key={part.part}>
-            <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-              <span>
-                Phần {part.roman} · {part.shortTitle}
-              </span>
-              <span className="font-mono">{partQuestions.length}</span>
-            </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {partQuestions.map((q) => {
-                const isFlagged = flaggedIds.has(q.id);
-                return (
-                  <button
-                    key={q.id}
-                    type="button"
-                    onClick={() => {
-                      onJumpToQuestion(q.number);
-                      if (closeOnSelect) setMobilePaletteOpen(false);
-                    }}
-                    aria-label={`Đi tới Câu ${q.number}${isFlagged ? ' (đã đánh dấu xem lại)' : ''}`}
-                    className={`relative inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-xl border font-mono text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 lg:min-h-9.5 dark:focus-visible:ring-blue-400 dark:focus-visible:ring-offset-slate-900 ${getQuestionButtonClass(q)}`}
-                  >
-                    {q.number}
-                    {isFlagged && (
-                      <span
-                        title="Đã đánh dấu xem lại"
-                        className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
+  const filterPills: { key: PaletteFilter; label: string; count: number }[] = [
+    { key: 'all', label: 'Tất cả', count: totalQuestions },
+    { key: 'unanswered', label: 'Chưa làm', count: unansweredCount },
+    { key: 'review', label: 'Xem lại', count: reviewCount },
+    { key: 'stuck', label: 'Chưa làm được', count: stuckCount },
+  ];
 
-      {/* Legend */}
-      <div className="grid grid-cols-2 gap-x-2.5 gap-y-1 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
-        {!isReview ? (
-          <>
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded bg-blue-600" />
-              Đã hoàn thành
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded border border-blue-400 bg-blue-50 dark:bg-blue-950" />
-              Đang làm dở
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded border border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900" />
-              Chưa trả lời
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded-full bg-amber-500" />
-              Đánh dấu xem lại
-            </span>
-          </>
+  const renderPaletteSections = (closeOnSelect: boolean) => {
+    const filteredAny = exam.questions.some(matchesPaletteFilter);
+
+    return (
+      <div className="space-y-3">
+        {/* Quick Status Filter Pills */}
+        <div
+          role="group"
+          aria-label="Lọc nhanh bảng câu hỏi theo trạng thái"
+          className="grid grid-cols-2 gap-1.5"
+        >
+          {filterPills.map((pill) => {
+            const active = paletteFilter === pill.key;
+            return (
+              <button
+                key={pill.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setPaletteFilter(pill.key)}
+                className={`inline-flex min-h-8 cursor-pointer items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                  active
+                    ? isTsa
+                      ? 'border-teal-700 bg-teal-50 text-teal-900 dark:border-teal-500 dark:bg-teal-950/70 dark:text-teal-200'
+                      : 'border-blue-600 bg-blue-50 text-blue-900 dark:border-blue-500 dark:bg-blue-950/70 dark:text-blue-200'
+                    : 'border-slate-200 bg-slate-50/70 text-slate-600 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span className="truncate">{pill.label}</span>
+                <span className="shrink-0 font-mono text-[10px] opacity-80">
+                  {pill.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {!filteredAny ? (
+          <p className="rounded-xl border border-dashed border-slate-200 py-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+            Không có câu hỏi nào thuộc mục này.
+          </p>
         ) : (
-          <>
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded bg-emerald-600" />
-              Đúng trọn vẹn
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded border border-amber-500 bg-amber-100 dark:bg-amber-950" />
-              Đúng một phần
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded bg-rose-600" />
-              Sai
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="h-3 w-3 rounded border border-dashed border-slate-400 bg-slate-100 dark:bg-slate-900" />
-              Chưa trả lời
-            </span>
-          </>
+          exam.parts.map((part) => {
+            const partQuestions = exam.questions.filter(
+              (q) => q.part === part.part && matchesPaletteFilter(q),
+            );
+            if (partQuestions.length === 0) return null;
+
+            return (
+              <div key={part.part}>
+                <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+                  <span>
+                    {exam.parts.length > 1
+                      ? `Phần ${part.roman} · ${part.shortTitle}`
+                      : part.shortTitle}
+                  </span>
+                  <span className="font-mono">{partQuestions.length}</span>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {partQuestions.map((q) => {
+                    const marker = markers[q.id];
+                    const markerLabel =
+                      marker === 'review'
+                        ? ' (đánh dấu xem lại)'
+                        : marker === 'stuck'
+                          ? ' (chưa làm được)'
+                          : '';
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => {
+                          onJumpToQuestion(q);
+                          if (closeOnSelect) setMobilePaletteOpen(false);
+                        }}
+                        aria-label={`Đi tới Câu ${q.number}${markerLabel}`}
+                        className={`relative inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-lg border font-mono text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 lg:min-h-9 dark:focus-visible:ring-blue-400 dark:focus-visible:ring-offset-slate-900 ${getQuestionButtonClass(q)}`}
+                      >
+                        {q.number}
+                        {marker === 'review' && (
+                          <span
+                            title="Cần xem lại"
+                            className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900"
+                          />
+                        )}
+                        {marker === 'stuck' && (
+                          <span
+                            title="Chưa làm được"
+                            className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-violet-500 ring-2 ring-white dark:ring-slate-900"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })
         )}
+
+        {/* Legend */}
+        <div className="grid grid-cols-2 gap-x-2.5 gap-y-1 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          {!isReview ? (
+            <>
+              <span className="flex items-center gap-1.5">
+                <span
+                  className={`h-2.5 w-2.5 rounded ${
+                    isTsa ? 'bg-teal-700' : 'bg-blue-600'
+                  }`}
+                />
+                Đã hoàn thành
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded border border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900" />
+                Chưa trả lời
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                Xem lại
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-violet-500" />
+                Chưa làm được
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded bg-emerald-600" />
+                Đúng trọn vẹn
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded border border-amber-500 bg-amber-100 dark:bg-amber-950" />
+                Đúng một phần
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded bg-rose-600" />
+                Sai
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded border border-dashed border-slate-400 bg-slate-100 dark:bg-slate-900" />
+                Chưa trả lời
+              </span>
+            </>
+          )}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <>
@@ -259,16 +377,28 @@ export function ExamSidebar({
               )}
             </div>
             <p
-              className={`mt-1.5 font-mono text-2xl font-bold tracking-tight tabular-nums ${timerTone.text}`}
+              className={`mt-1 font-mono text-2xl font-bold tracking-tight tabular-nums ${timerTone.text}`}
             >
               {formatClock(isReview ? elapsedSeconds : secondsLeft)}
             </p>
+            {!isReview && (
+              <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                Thời gian quy định ({exam.meta.durationMinutes}p cố định)
+              </p>
+            )}
             {isReview && gradingResult && (
               <div className="mt-2.5 flex items-center justify-between border-t border-slate-200 pt-2 text-xs dark:border-slate-800">
                 <span className="font-medium text-slate-500 dark:text-slate-400">
                   Tổng điểm đạt được
                 </span>
-                <span className="font-mono text-sm font-bold text-blue-700 dark:text-blue-400">
+                <span
+                  className={`font-mono text-sm font-bold ${
+                    isTsa
+                      ? 'text-teal-700 dark:text-teal-400'
+                      : 'text-blue-700 dark:text-blue-400'
+                  }`}
+                >
                   {gradingResult.totalEarned.toFixed(2)} /{' '}
                   {gradingResult.totalMax.toFixed(2)}
                 </span>
@@ -280,10 +410,14 @@ export function ExamSidebar({
           <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             {/* Uploaded files mini pill */}
             {examFile && (
-              <div className="mb-3 rounded-xl border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+              <div className="mb-2.5 rounded-xl border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
                 <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
                   <FileText
-                    className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400"
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      isTsa
+                        ? 'text-teal-600 dark:text-teal-400'
+                        : 'text-blue-600 dark:text-blue-400'
+                    }`}
                     aria-hidden="true"
                   />
                   <span className="truncate" title={examFile.name}>
@@ -306,7 +440,13 @@ export function ExamSidebar({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-slate-700 dark:text-slate-200">
                   Đã làm{' '}
-                  <span className="font-mono text-blue-700 dark:text-blue-400">
+                  <span
+                    className={`font-mono ${
+                      isTsa
+                        ? 'text-teal-700 dark:text-teal-400'
+                        : 'text-blue-700 dark:text-blue-400'
+                    }`}
+                  >
                     {answeredCount}/{totalQuestions}
                   </span>{' '}
                   câu
@@ -317,15 +457,29 @@ export function ExamSidebar({
               </div>
               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                 <div
-                  className="h-full rounded-full bg-blue-600 transition-all duration-300 dark:bg-blue-500"
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    isTsa
+                      ? 'bg-teal-600 dark:bg-teal-500'
+                      : 'bg-blue-600 dark:bg-blue-500'
+                  }`}
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
-              {flaggedCount > 0 && (
-                <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
-                  <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                  Đang đánh dấu xem lại: {flaggedCount} câu
-                </p>
+              {(reviewCount > 0 || stuckCount > 0) && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] font-medium">
+                  {reviewCount > 0 && (
+                    <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+                      <Flag className="h-3 w-3" aria-hidden="true" />
+                      Xem lại: {reviewCount}
+                    </span>
+                  )}
+                  {stuckCount > 0 && (
+                    <span className="inline-flex items-center gap-1 text-violet-700 dark:text-violet-400">
+                      <AlertCircle className="h-3 w-3" aria-hidden="true" />
+                      Chưa làm được: {stuckCount}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
 
@@ -337,7 +491,11 @@ export function ExamSidebar({
                 <button
                   type="button"
                   onClick={onOpenSubmitModal}
-                  className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:bg-blue-600 dark:hover:bg-blue-500 dark:focus-visible:ring-blue-400 dark:focus-visible:ring-offset-slate-900"
+                  className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
+                    isTsa
+                      ? 'bg-teal-700 hover:bg-teal-800 focus-visible:ring-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500'
+                      : 'bg-blue-700 hover:bg-blue-800 focus-visible:ring-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500'
+                  }`}
                 >
                   <CheckCheck className="h-4.5 w-4.5" aria-hidden="true" />
                   Nộp bài
@@ -347,7 +505,11 @@ export function ExamSidebar({
                   <button
                     type="button"
                     onClick={onRetryExam}
-                    className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500"
+                    className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 ${
+                      isTsa
+                        ? 'bg-teal-700 hover:bg-teal-800 focus-visible:ring-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500'
+                        : 'bg-blue-700 hover:bg-blue-800 focus-visible:ring-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500'
+                    }`}
                   >
                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
                     Làm lại đề này
@@ -370,7 +532,7 @@ export function ExamSidebar({
       {/* Mobile Compact Sticky Bottom Bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/90 bg-white/95 px-3 py-2.5 shadow-lg backdrop-blur-md lg:hidden dark:border-slate-800/90 dark:bg-slate-950/95">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-900">
               <Clock
                 className={`h-4 w-4 shrink-0 ${timerTone.icon}`}
@@ -403,7 +565,11 @@ export function ExamSidebar({
               <button
                 type="button"
                 onClick={onOpenSubmitModal}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-blue-700 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500"
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 ${
+                  isTsa
+                    ? 'bg-teal-700 hover:bg-teal-800 focus-visible:ring-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500'
+                    : 'bg-blue-700 hover:bg-blue-800 focus-visible:ring-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500'
+                }`}
               >
                 <CheckCheck className="h-4 w-4" aria-hidden="true" />
                 Nộp bài
@@ -412,7 +578,11 @@ export function ExamSidebar({
               <button
                 type="button"
                 onClick={onScrollToResult}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-blue-700 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white shadow-xs transition-colors ${
+                  isTsa
+                    ? 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500'
+                    : 'bg-blue-700 hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500'
+                }`}
               >
                 <Award className="h-4 w-4" aria-hidden="true" />
                 Xem điểm
@@ -432,7 +602,7 @@ export function ExamSidebar({
           onClick={() => setMobilePaletteOpen(false)}
         >
           <div
-            className="max-h-[82vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border-t border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            className="max-h-[84vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border-t border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
@@ -444,7 +614,7 @@ export function ExamSidebar({
                   Bảng câu hỏi ({answeredCount}/{totalQuestions})
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Chạm vào số câu để di chuyển nhanh
+                  Lọc theo trạng thái hoặc chạm vào số câu để chuyển nhanh
                 </p>
               </div>
               <button

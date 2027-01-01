@@ -1,19 +1,31 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { EXAMS_BY_TYPE, SAMPLE_FILES_BY_TYPE } from './data/exams';
 import type {
+  EliminatedOptionsMap,
   ExamDetectionResult,
   ExamPartNumber,
   ExamType,
+  ExamViewMode,
+  FontScale,
   GradingResult,
+  HighlightColor,
+  HighlightMap,
   McqOptionKey,
   MultiSelectOptionKey,
   Question,
+  QuestionMarker,
+  QuestionMarkerMap,
   QuestionType,
   TrueFalseStatementKey,
   UploadedFileInfo,
   UserAnswers,
 } from './types/exam';
 import { detectExamTypeFromFiles } from './utils/examDetector';
+import {
+  addHighlightSpan,
+  removeHighlightSpan,
+} from './utils/highlightUtils';
 import {
   createEmptyAnswers,
   gradeExam,
@@ -25,8 +37,11 @@ import {
 import { Header } from './components/Header';
 import { UploadScreen } from './components/UploadScreen';
 import { ExamSidebar } from './components/ExamSidebar';
+import { ExamToolbar } from './components/ExamToolbar';
+import { ScratchpadPanel } from './components/ScratchpadPanel';
 import { ConfirmLeaveModal, SubmitModal } from './components/SubmitModal';
 import { ResultSummary } from './components/ResultSummary';
+import type { HighlightTool } from './components/MathText';
 import { McqCard } from './components/questions/McqCard';
 import { MultiSelectCard } from './components/questions/MultiSelectCard';
 import { TrueFalseCard } from './components/questions/TrueFalseCard';
@@ -67,10 +82,27 @@ export default function App() {
   const durationMinutes = exam.meta.durationMinutes;
   const isTsa = examType === 'tsa';
 
+  // Core exam answers & markers
   const [answers, setAnswers] = useState<UserAnswers>(createEmptyAnswers);
-  const [flaggedIds, setFlaggedIds] = useState<Set<string>>(() => new Set());
+  const [markers, setMarkers] = useState<QuestionMarkerMap>({});
+  const [eliminatedOptions, setEliminatedOptions] =
+    useState<EliminatedOptionsMap>({});
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>('all');
 
+  // Exam Toolkit states
+  const [highlightMap, setHighlightMap] = useState<HighlightMap>({});
+  const [activeHighlightTool, setActiveHighlightTool] =
+    useState<HighlightTool>('off');
+  const [viewMode, setViewMode] = useState<ExamViewMode>('list');
+  const [currentQuestionId, setCurrentQuestionId] = useState<string>(
+    exam.questions[0]?.id ?? '',
+  );
+  const [fontScale, setFontScale] = useState<FontScale>('normal');
+  const [isScratchpadOpen, setIsScratchpadOpen] = useState<boolean>(false);
+  const [scratchpadText, setScratchpadText] = useState<string>('');
+  const highlightSeqRef = useRef<number>(1);
+
+  // Timer & Submission state
   const [secondsLeft, setSecondsLeft] = useState<number>(durationMinutes * 60);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [wasAutoSubmitted, setWasAutoSubmitted] = useState<boolean>(false);
@@ -100,7 +132,6 @@ export default function App() {
     (nextType: ExamType) => {
       setExamType(nextType);
       setDetectionResult(null);
-      // Keep sample files synced when user previously used sample quick-fill
       if (examFile?.isSample || answerKeyFile?.isSample) {
         const samples = SAMPLE_FILES_BY_TYPE[nextType];
         if (examFile?.isSample) setExamFile(samples.examFile);
@@ -175,6 +206,7 @@ export default function App() {
       setIsSubmitModalOpen(false);
       setIsLeaveModalOpen(false);
       setActiveFilter('all');
+      setActiveHighlightTool('off');
       setScreen('review');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
@@ -199,12 +231,19 @@ export default function App() {
     }
   }, [screen, secondsLeft, finalizeExam]);
 
-  // Screen transitions
+  // Launch fresh exam session
   const launchExamSession = useCallback((targetType: ExamType) => {
     const targetExam = EXAMS_BY_TYPE[targetType];
     setAnswers(createEmptyAnswers());
-    setFlaggedIds(new Set());
+    setMarkers({});
+    setEliminatedOptions({});
+    setHighlightMap({});
+    setActiveHighlightTool('off');
+    setScratchpadText('');
+    setIsScratchpadOpen(false);
     setActiveFilter('all');
+    setViewMode('list');
+    setCurrentQuestionId(targetExam.questions[0]?.id ?? '');
     setGradingResult(null);
     setWasAutoSubmitted(false);
     setElapsedSeconds(0);
@@ -244,6 +283,37 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Option strikethrough helper
+  const clearOptionElimination = useCallback(
+    (questionId: string, optionKey: string) => {
+      setEliminatedOptions((prev) => {
+        const list = prev[questionId];
+        if (!list || !list.includes(optionKey)) return prev;
+        return {
+          ...prev,
+          [questionId]: list.filter((k) => k !== optionKey),
+        };
+      });
+    },
+    [],
+  );
+
+  const handleToggleEliminate = useCallback(
+    (questionId: string, optionKey: string) => {
+      setEliminatedOptions((prev) => {
+        const list = prev[questionId] ?? [];
+        const exists = list.includes(optionKey);
+        return {
+          ...prev,
+          [questionId]: exists
+            ? list.filter((k) => k !== optionKey)
+            : [...list, optionKey],
+        };
+      });
+    },
+    [],
+  );
+
   // Answer handlers
   const handleSelectMcq = useCallback(
     (questionId: string, option: McqOptionKey) => {
@@ -251,8 +321,9 @@ export default function App() {
         ...prev,
         mcq: { ...prev.mcq, [questionId]: option },
       }));
+      clearOptionElimination(questionId, option);
     },
-    [],
+    [clearOptionElimination],
   );
 
   const handleToggleMultiSelect = useCallback(
@@ -271,8 +342,9 @@ export default function App() {
           },
         };
       });
+      clearOptionElimination(questionId, option);
     },
-    [],
+    [clearOptionElimination],
   );
 
   const handleSelectTrueFalse = useCallback(
@@ -360,61 +432,73 @@ export default function App() {
     });
   }, []);
 
-  const handleToggleFlag = useCallback((questionId: string) => {
-    setFlaggedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(questionId)) {
-        next.delete(questionId);
-      } else {
-        next.add(questionId);
-      }
-      return next;
-    });
-  }, []);
-
-  const handleJumpToQuestion = useCallback((questionNumber: number) => {
-    const scrollToTarget = () => {
-      const el = document.getElementById(`question-${questionNumber}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    };
-
-    const targetEl = document.getElementById(`question-${questionNumber}`);
-    if (!targetEl) {
-      setActiveFilter('all');
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(scrollToTarget);
+  // Dual marker handler ('review' | 'stuck')
+  const handleToggleMarker = useCallback(
+    (questionId: string, marker: QuestionMarker) => {
+      setMarkers((prev) => {
+        const next = { ...prev };
+        if (next[questionId] === marker) {
+          delete next[questionId];
+        } else {
+          next[questionId] = marker;
+        }
+        return next;
       });
-    } else {
-      scrollToTarget();
-    }
+    },
+    [],
+  );
+
+  // KaTeX-safe Highlight handlers
+  const handleAddHighlight = useCallback(
+    (
+      targetKey: string,
+      start: number,
+      end: number,
+      color: HighlightColor,
+    ) => {
+      const id = `hl-${highlightSeqRef.current++}`;
+      setHighlightMap((prev) => ({
+        ...prev,
+        [targetKey]: addHighlightSpan(prev[targetKey] ?? [], {
+          id,
+          start,
+          end,
+          color,
+        }),
+      }));
+    },
+    [],
+  );
+
+  const handleRemoveHighlight = useCallback(
+    (targetKey: string, highlightId: string) => {
+      setHighlightMap((prev) => {
+        const nextSpans = removeHighlightSpan(
+          prev[targetKey] ?? [],
+          highlightId,
+        );
+        if (nextSpans.length === 0) {
+          const rest = { ...prev };
+          delete rest[targetKey];
+          return rest;
+        }
+        return { ...prev, [targetKey]: nextSpans };
+      });
+    },
+    [],
+  );
+
+  const handleClearAllHighlights = useCallback(() => {
+    setHighlightMap({});
   }, []);
 
-  const handleScrollToQuestions = useCallback(() => {
-    const el = document.getElementById('exam-questions-start');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
+  const totalHighlightCount = useMemo(
+    () =>
+      Object.values(highlightMap).reduce((sum, list) => sum + list.length, 0),
+    [highlightMap],
+  );
 
-  const handleScrollToResult = useCallback(() => {
-    const el = document.getElementById('result-summary');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, []);
-
-  // Derived exam stats for SubmitModal
-  const { answeredCount, incompleteCount } = useMemo(() => {
-    let answered = 0;
-    let incomplete = 0;
-    for (const q of exam.questions) {
-      const isAns = isQuestionAnswered(q, answers);
-      const isComp = isQuestionComplete(q, answers);
-      if (isAns) answered += 1;
-      if (isAns && !isComp) incomplete += 1;
-    }
-    return { answeredCount: answered, incompleteCount: incomplete };
-  }, [answers, exam.questions]);
-
-  // Dynamic filter tabs: THPT filters by 3 Parts, TSA filters by 5 Question Formats
+  // Dynamic filter tabs & filtered sections/questions
   const filterTabs = useMemo(() => {
     const tabs: { key: ActiveFilter; label: string }[] = [
       { key: 'all', label: `Tất cả (${exam.questions.length})` },
@@ -470,11 +554,135 @@ export default function App() {
     }));
   }, [activeFilter, exam.parts, exam.questions]);
 
+  const filteredQuestions = useMemo(
+    () => visibleSections.flatMap((sec) => sec.questions),
+    [visibleSections],
+  );
+
+  // Active question in Single-Question View
+  const activeSingleIndex = useMemo(() => {
+    const idx = filteredQuestions.findIndex((q) => q.id === currentQuestionId);
+    return idx >= 0 ? idx : 0;
+  }, [currentQuestionId, filteredQuestions]);
+
+  const activeSingleQuestion = filteredQuestions[activeSingleIndex] ?? null;
+
+  const handleStepSingleQuestion = useCallback(
+    (delta: number) => {
+      if (filteredQuestions.length === 0) return;
+      const nextIdx = Math.min(
+        filteredQuestions.length - 1,
+        Math.max(0, activeSingleIndex + delta),
+      );
+      const nextQ = filteredQuestions[nextIdx];
+      if (nextQ) {
+        setCurrentQuestionId(nextQ.id);
+      }
+    },
+    [activeSingleIndex, filteredQuestions],
+  );
+
+  // Alt + Left/Right keyboard navigation in Single-Question View
+  useEffect(() => {
+    if (screen === 'upload' || viewMode !== 'single') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
+      ) {
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleStepSingleQuestion(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleStepSingleQuestion(1);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleStepSingleQuestion, screen, viewMode]);
+
+  const handleJumpToQuestion = useCallback(
+    (question: Question) => {
+      setCurrentQuestionId(question.id);
+
+      if (viewMode === 'single') {
+        if (!filteredQuestions.some((q) => q.id === question.id)) {
+          setActiveFilter('all');
+        }
+        const startEl = document.getElementById('exam-questions-start');
+        if (startEl) startEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+
+      const scrollToTarget = () => {
+        const el = document.getElementById(`question-${question.number}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
+
+      const targetEl = document.getElementById(`question-${question.number}`);
+      if (!targetEl) {
+        setActiveFilter('all');
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(scrollToTarget);
+        });
+      } else {
+        scrollToTarget();
+      }
+    },
+    [filteredQuestions, viewMode],
+  );
+
+  const handleScrollToQuestions = useCallback(() => {
+    const el = document.getElementById('exam-questions-start');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
+  const handleScrollToResult = useCallback(() => {
+    const el = document.getElementById('result-summary');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
+  // Derived exam stats for SubmitModal
+  const { answeredCount, incompleteCount, reviewCount, stuckCount } =
+    useMemo(() => {
+      let answered = 0;
+      let incomplete = 0;
+      let review = 0;
+      let stuck = 0;
+      for (const q of exam.questions) {
+        const isAns = isQuestionAnswered(q, answers);
+        const isComp = isQuestionComplete(q, answers);
+        if (isAns) answered += 1;
+        if (isAns && !isComp) incomplete += 1;
+        if (markers[q.id] === 'review') review += 1;
+        if (markers[q.id] === 'stuck') stuck += 1;
+      }
+      return {
+        answeredCount: answered,
+        incompleteCount: incomplete,
+        reviewCount: review,
+        stuckCount: stuck,
+      };
+    }, [answers, exam.questions, markers]);
+
   const isReview = screen === 'review';
 
   const renderQuestionCard = (question: Question) => {
-    const isFlagged = flaggedIds.has(question.id);
+    const marker = markers[question.id];
     const result = gradingResult?.resultsByQuestionId[question.id];
+    const sharedHighlightProps = {
+      highlightMap,
+      activeHighlightTool,
+      onAddHighlight: handleAddHighlight,
+      onRemoveHighlight: handleRemoveHighlight,
+    };
 
     switch (question.type) {
       case 'mcq':
@@ -482,12 +690,16 @@ export default function App() {
           <McqCard
             key={question.id}
             question={question}
+            examType={examType}
             selectedOption={answers.mcq[question.id]}
             onSelect={handleSelectMcq}
-            isFlagged={isFlagged}
-            onToggleFlag={handleToggleFlag}
+            eliminatedKeys={eliminatedOptions[question.id] ?? []}
+            onToggleEliminate={handleToggleEliminate}
+            marker={marker}
+            onToggleMarker={handleToggleMarker}
             isReview={isReview}
             result={result}
+            {...sharedHighlightProps}
           />
         );
 
@@ -498,10 +710,13 @@ export default function App() {
             question={question}
             selectedOptions={answers.multiSelect[question.id] ?? []}
             onToggleOption={handleToggleMultiSelect}
-            isFlagged={isFlagged}
-            onToggleFlag={handleToggleFlag}
+            eliminatedKeys={eliminatedOptions[question.id] ?? []}
+            onToggleEliminate={handleToggleEliminate}
+            marker={marker}
+            onToggleMarker={handleToggleMarker}
             isReview={isReview}
             result={result}
+            {...sharedHighlightProps}
           />
         );
 
@@ -513,10 +728,11 @@ export default function App() {
             selections={answers.trueFalse[question.id] ?? {}}
             onSelect={handleSelectTrueFalse}
             scoringMode={exam.meta.scoringMode}
-            isFlagged={isFlagged}
-            onToggleFlag={handleToggleFlag}
+            marker={marker}
+            onToggleMarker={handleToggleMarker}
             isReview={isReview}
             result={result}
+            {...sharedHighlightProps}
           />
         );
 
@@ -527,10 +743,11 @@ export default function App() {
             question={question}
             value={answers.shortAnswer[question.id] ?? ''}
             onChange={handleChangeShortAnswer}
-            isFlagged={isFlagged}
-            onToggleFlag={handleToggleFlag}
+            marker={marker}
+            onToggleMarker={handleToggleMarker}
             isReview={isReview}
             result={result}
+            {...sharedHighlightProps}
           />
         );
 
@@ -544,10 +761,11 @@ export default function App() {
             onRemoveChip={handleRemoveDragChip}
             onResetQuestion={handleResetDragQuestion}
             scoringMode={exam.meta.scoringMode}
-            isFlagged={isFlagged}
-            onToggleFlag={handleToggleFlag}
+            marker={marker}
+            onToggleMarker={handleToggleMarker}
             isReview={isReview}
             result={result}
+            {...sharedHighlightProps}
           />
         );
     }
@@ -585,7 +803,7 @@ export default function App() {
       ) : (
         <main className="mx-auto max-w-7xl px-4 pt-6 pb-28 sm:px-6 lg:pb-14">
           {/* Exam Title Strip */}
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
             <div>
               <div
                 className={`flex flex-wrap items-center gap-2 text-xs font-semibold ${
@@ -626,9 +844,9 @@ export default function App() {
           </div>
 
           {/* 2-column Exam Layout */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_312px] lg:items-start">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_316px] lg:items-start">
             {/* Left Main Column */}
-            <div className="min-w-0 space-y-6">
+            <div className="min-w-0 space-y-5">
               {/* Result Summary (Screen 3) */}
               {isReview && gradingResult && (
                 <ResultSummary
@@ -644,6 +862,33 @@ export default function App() {
                   }}
                 />
               )}
+
+              {/* Exam Toolkit Utility Bar */}
+              <ExamToolbar
+                examType={examType}
+                activeHighlightTool={activeHighlightTool}
+                onChangeHighlightTool={setActiveHighlightTool}
+                totalHighlightCount={totalHighlightCount}
+                onClearAllHighlights={handleClearAllHighlights}
+                viewMode={viewMode}
+                onChangeViewMode={(nextMode) => {
+                  setViewMode(nextMode);
+                  if (
+                    nextMode === 'single' &&
+                    !filteredQuestions.some((q) => q.id === currentQuestionId)
+                  ) {
+                    setCurrentQuestionId(filteredQuestions[0]?.id ?? '');
+                  }
+                }}
+                fontScale={fontScale}
+                onChangeFontScale={setFontScale}
+                isScratchpadOpen={isScratchpadOpen}
+                hasScratchpadNotes={scratchpadText.trim().length > 0}
+                onToggleScratchpad={() =>
+                  setIsScratchpadOpen((prev) => !prev)
+                }
+                isReview={isReview}
+              />
 
               {/* Quick Part / Format Filter Bar */}
               <nav
@@ -675,55 +920,119 @@ export default function App() {
                 })}
               </nav>
 
-              {/* Sections & Questions */}
-              <div className="space-y-8">
-                {visibleSections.map(({ partInfo, questions }) => (
-                  <section
-                    key={partInfo.part}
-                    aria-labelledby={`part-heading-${partInfo.part}`}
-                    className="space-y-4"
-                  >
-                    {/* Section Banner */}
-                    <div className="rounded-2xl border border-slate-200 bg-slate-100/80 px-4 py-4 sm:px-5 dark:border-slate-800 dark:bg-slate-900/80">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2
-                          id={`part-heading-${partInfo.part}`}
-                          className="text-base font-bold text-slate-900 sm:text-lg dark:text-white"
-                        >
-                          {partInfo.title}
-                        </h2>
-                        <span
-                          className={`rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold ${
-                            isTsa
-                              ? 'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                              : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                          }`}
-                        >
-                          Tối đa {partInfo.maxPoints.toFixed(2)} đ
+              {/* Questions Workspace with Font Scale */}
+              <div className={`exam-scale-${fontScale}`}>
+                {viewMode === 'single' && activeSingleQuestion ? (
+                  <div className="space-y-4">
+                    {/* Single Question Top Progress Strip */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-100/80 px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/80">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        Chế độ từng câu · Câu{' '}
+                        <span className="font-mono font-bold">
+                          {activeSingleIndex + 1}/{filteredQuestions.length}
                         </span>
-                      </div>
-                      <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
-                        {partInfo.description}
-                      </p>
-                      <p className="mt-2 inline-flex items-center rounded-lg bg-white px-2.5 py-1 font-mono text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-950 dark:text-slate-300 dark:ring-slate-800">
-                        {partInfo.scoringRule}
-                      </p>
+                      </span>
+                      <span className="hidden font-mono text-[11px] text-slate-500 sm:inline dark:text-slate-400">
+                        Phím tắt: Alt + ← / →
+                      </span>
                     </div>
 
-                    {/* Questions */}
-                    <div className="space-y-4">
-                      {questions.map(renderQuestionCard)}
+                    {renderQuestionCard(activeSingleQuestion)}
+
+                    {/* Prev / Next Navigation Bar */}
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                      <button
+                        type="button"
+                        disabled={activeSingleIndex <= 0}
+                        onClick={() => handleStepSingleQuestion(-1)}
+                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                          activeSingleIndex <= 0
+                            ? 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-600'
+                            : 'cursor-pointer border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                        Câu trước
+                      </button>
+
+                      <span className="font-mono text-xs font-bold text-slate-600 dark:text-slate-300">
+                        Câu {activeSingleQuestion.number} ({activeSingleIndex + 1}/
+                        {filteredQuestions.length})
+                      </span>
+
+                      <button
+                        type="button"
+                        disabled={
+                          activeSingleIndex >= filteredQuestions.length - 1
+                        }
+                        onClick={() => handleStepSingleQuestion(1)}
+                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 ${
+                          activeSingleIndex >= filteredQuestions.length - 1
+                            ? 'cursor-not-allowed bg-slate-200 text-slate-400 dark:bg-slate-800 dark:text-slate-600'
+                            : isTsa
+                              ? 'cursor-pointer bg-teal-700 text-white hover:bg-teal-800 focus-visible:ring-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500'
+                              : 'cursor-pointer bg-blue-700 text-white hover:bg-blue-800 focus-visible:ring-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500'
+                        }`}
+                      >
+                        Câu tiếp theo
+                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                      </button>
                     </div>
-                  </section>
-                ))}
+                  </div>
+                ) : (
+                  <div className="space-y-8">
+                    {visibleSections.map(({ partInfo, questions }) => (
+                      <section
+                        key={partInfo.part}
+                        aria-labelledby={`part-heading-${partInfo.part}`}
+                        className="space-y-4"
+                      >
+                        {/* Section Banner */}
+                        <div className="rounded-2xl border border-slate-200 bg-slate-100/80 px-4 py-4 sm:px-5 dark:border-slate-800 dark:bg-slate-900/80">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2
+                              id={`part-heading-${partInfo.part}`}
+                              className="text-base font-bold text-slate-900 sm:text-lg dark:text-white"
+                            >
+                              {partInfo.title}
+                            </h2>
+                            <span
+                              className={`rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold ${
+                                isTsa
+                                  ? 'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                                  : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
+                              }`}
+                            >
+                              Tối đa {partInfo.maxPoints.toFixed(2)} đ
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+                            {partInfo.description}
+                          </p>
+                          <p className="mt-2 inline-flex items-center rounded-lg bg-white px-2.5 py-1 font-mono text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-950 dark:text-slate-300 dark:ring-slate-800">
+                            {partInfo.scoringRule}
+                          </p>
+                        </div>
+
+                        {/* Questions */}
+                        <div className="space-y-4">
+                          {questions.map(renderQuestionCard)}
+                        </div>
+                      </section>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
             {/* Right Sticky Sidebar (Desktop) + Mobile Bottom Bar & Drawer */}
             <ExamSidebar
               exam={exam}
+              examType={examType}
               answers={answers}
-              flaggedIds={flaggedIds}
+              markers={markers}
+              viewMode={viewMode}
+              activeQuestionId={activeSingleQuestion?.id ?? null}
               secondsLeft={secondsLeft}
               elapsedSeconds={elapsedSeconds}
               isReview={isReview}
@@ -740,6 +1049,16 @@ export default function App() {
               onScrollToResult={handleScrollToResult}
             />
           </div>
+
+          {/* Floating Scratchpad Panel */}
+          <ScratchpadPanel
+            isOpen={isScratchpadOpen}
+            value={scratchpadText}
+            onChange={setScratchpadText}
+            onClose={() => setIsScratchpadOpen(false)}
+            isReview={isReview}
+            examType={examType}
+          />
         </main>
       )}
 
@@ -749,7 +1068,8 @@ export default function App() {
         answeredCount={answeredCount}
         incompleteCount={incompleteCount}
         totalQuestions={exam.questions.length}
-        flaggedCount={flaggedIds.size}
+        reviewCount={reviewCount}
+        stuckCount={stuckCount}
         onClose={() => setIsSubmitModalOpen(false)}
         onConfirmSubmit={() => finalizeExam(false)}
       />

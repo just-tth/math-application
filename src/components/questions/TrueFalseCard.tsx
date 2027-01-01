@@ -1,14 +1,17 @@
 import { Check, X } from 'lucide-react';
 import type {
+  HighlightMap,
+  QuestionMarker,
   QuestionResult,
   ScoringMode,
   TrueFalseQuestion,
   TrueFalseStatementKey,
 } from '../../types/exam';
-import { MathText } from '../MathText';
+import { MathText, type HighlightInteractionProps } from '../MathText';
 import { QuestionShell } from './QuestionShell';
 
-interface TrueFalseCardProps {
+interface TrueFalseCardProps
+  extends Omit<HighlightInteractionProps, 'highlights'> {
   question: TrueFalseQuestion;
   selections: Partial<Record<TrueFalseStatementKey, boolean>>;
   onSelect: (
@@ -17,8 +20,9 @@ interface TrueFalseCardProps {
     value: boolean,
   ) => void;
   scoringMode: ScoringMode;
-  isFlagged: boolean;
-  onToggleFlag: (questionId: string) => void;
+  marker?: QuestionMarker;
+  onToggleMarker: (questionId: string, marker: QuestionMarker) => void;
+  highlightMap?: HighlightMap;
   isReview: boolean;
   result?: QuestionResult;
 }
@@ -28,8 +32,12 @@ export function TrueFalseCard({
   selections,
   onSelect,
   scoringMode,
-  isFlagged,
-  onToggleFlag,
+  marker,
+  onToggleMarker,
+  highlightMap,
+  activeHighlightTool,
+  onAddHighlight,
+  onRemoveHighlight,
   isReview,
   result,
 }: TrueFalseCardProps) {
@@ -39,8 +47,12 @@ export function TrueFalseCard({
   return (
     <QuestionShell
       question={question}
-      isFlagged={isFlagged}
-      onToggleFlag={onToggleFlag}
+      marker={marker}
+      onToggleMarker={onToggleMarker}
+      highlightMap={highlightMap}
+      activeHighlightTool={activeHighlightTool}
+      onAddHighlight={onAddHighlight}
+      onRemoveHighlight={onRemoveHighlight}
       isReview={isReview}
       result={result}
     >
@@ -98,6 +110,7 @@ export function TrueFalseCard({
             {question.statements.map((stmt) => {
               const selected = selections[stmt.key];
               const stmtResult = result?.statementResults?.[stmt.key];
+              const stmtHighlightKey = `${question.id}:stmt:${stmt.key}`;
 
               const rowBg = (() => {
                 if (!isReview || !stmtResult) {
@@ -120,7 +133,9 @@ export function TrueFalseCard({
                 if (!isReview) {
                   if (isChecked) {
                     circleClass =
-                      'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500';
+                      scoringMode === 'tsa_all_or_nothing'
+                        ? 'border-teal-600 bg-teal-600 text-white dark:border-teal-500 dark:bg-teal-500'
+                        : 'border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-500';
                   }
                 } else {
                   if (isOfficialAnswer && isChecked) {
@@ -189,8 +204,15 @@ export function TrueFalseCard({
                       <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 font-mono text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                         {stmt.key})
                       </span>
-                      <div className="min-w-0 flex-1 break-words text-sm leading-relaxed text-slate-800 sm:text-[15px] dark:text-slate-100">
-                        <MathText content={stmt.text} />
+                      <div className="exam-option-text min-w-0 flex-1 break-words leading-relaxed text-slate-800 dark:text-slate-100">
+                        <MathText
+                          content={stmt.text}
+                          targetKey={stmtHighlightKey}
+                          highlights={highlightMap?.[stmtHighlightKey]}
+                          activeHighlightTool={activeHighlightTool}
+                          onAddHighlight={onAddHighlight}
+                          onRemoveHighlight={onRemoveHighlight}
+                        />
                         {isReview && typeof selected !== 'boolean' && (
                           <span className="ml-2 inline-block rounded bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
                             Chưa chọn

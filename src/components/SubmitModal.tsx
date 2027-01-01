@@ -1,12 +1,20 @@
 import { useEffect } from 'react';
-import { AlertTriangle, CheckCheck, Flag, LogOut, X } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  CheckCheck,
+  Flag,
+  LogOut,
+  X,
+} from 'lucide-react';
 
 interface SubmitModalProps {
   isOpen: boolean;
   answeredCount: number;
   incompleteCount: number;
   totalQuestions: number;
-  flaggedCount: number;
+  reviewCount: number;
+  stuckCount: number;
   onClose: () => void;
   onConfirmSubmit: () => void;
 }
@@ -16,7 +24,8 @@ export function SubmitModal({
   answeredCount,
   incompleteCount,
   totalQuestions,
-  flaggedCount,
+  reviewCount,
+  stuckCount,
   onClose,
   onConfirmSubmit,
 }: SubmitModalProps) {
@@ -33,7 +42,10 @@ export function SubmitModal({
 
   const unansweredCount = totalQuestions - answeredCount;
   const hasWarnings =
-    unansweredCount > 0 || incompleteCount > 0 || flaggedCount > 0;
+    unansweredCount > 0 ||
+    incompleteCount > 0 ||
+    reviewCount > 0 ||
+    stuckCount > 0;
 
   return (
     <div
@@ -75,10 +87,10 @@ export function SubmitModal({
           </button>
         </div>
 
-        {/* Summary Metrics */}
-        <div className="mt-5 grid grid-cols-3 gap-2.5">
+        {/* Summary Metrics (2x2 grid for clarity across 4 stats) */}
+        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center dark:border-slate-800 dark:bg-slate-950/60">
-            <p className="font-mono text-xl font-bold text-blue-700 dark:text-blue-400">
+            <p className="font-mono text-lg font-bold text-blue-700 dark:text-blue-400">
               {answeredCount}/{totalQuestions}
             </p>
             <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -88,7 +100,7 @@ export function SubmitModal({
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center dark:border-slate-800 dark:bg-slate-950/60">
             <p
-              className={`font-mono text-xl font-bold ${
+              className={`font-mono text-lg font-bold ${
                 unansweredCount > 0
                   ? 'text-rose-600 dark:text-rose-400'
                   : 'text-emerald-600 dark:text-emerald-400'
@@ -103,16 +115,31 @@ export function SubmitModal({
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center dark:border-slate-800 dark:bg-slate-950/60">
             <p
-              className={`font-mono text-xl font-bold ${
-                flaggedCount > 0
+              className={`font-mono text-lg font-bold ${
+                reviewCount > 0
                   ? 'text-amber-600 dark:text-amber-400'
                   : 'text-slate-700 dark:text-slate-300'
               }`}
             >
-              {flaggedCount}
+              {reviewCount}
             </p>
             <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Xem lại
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center dark:border-slate-800 dark:bg-slate-950/60">
+            <p
+              className={`font-mono text-lg font-bold ${
+                stuckCount > 0
+                  ? 'text-violet-600 dark:text-violet-400'
+                  : 'text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              {stuckCount}
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Chưa làm được
             </p>
           </div>
         </div>
@@ -150,7 +177,7 @@ export function SubmitModal({
                 </span>
               </div>
             )}
-            {flaggedCount > 0 && (
+            {reviewCount > 0 && (
               <div className="flex items-start gap-2">
                 <Flag
                   className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
@@ -159,7 +186,22 @@ export function SubmitModal({
                 <span>
                   Bạn đang đánh dấu{' '}
                   <strong className="font-semibold">
-                    {flaggedCount} câu cần xem lại
+                    {reviewCount} câu cần xem lại
+                  </strong>
+                  .
+                </span>
+              </div>
+            )}
+            {stuckCount > 0 && (
+              <div className="flex items-start gap-2">
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400"
+                  aria-hidden="true"
+                />
+                <span>
+                  Bạn đang đánh dấu{' '}
+                  <strong className="font-semibold">
+                    {stuckCount} câu chưa làm được
                   </strong>
                   .
                 </span>

@@ -1,13 +1,21 @@
 import { CheckCircle2, X, XCircle } from 'lucide-react';
-import type { QuestionResult, ShortAnswerQuestion } from '../../types/exam';
+import type {
+  HighlightMap,
+  QuestionMarker,
+  QuestionResult,
+  ShortAnswerQuestion,
+} from '../../types/exam';
+import type { HighlightInteractionProps } from '../MathText';
 import { QuestionShell } from './QuestionShell';
 
-interface ShortAnswerCardProps {
+interface ShortAnswerCardProps
+  extends Omit<HighlightInteractionProps, 'highlights'> {
   question: ShortAnswerQuestion;
   value: string;
   onChange: (questionId: string, value: string) => void;
-  isFlagged: boolean;
-  onToggleFlag: (questionId: string) => void;
+  marker?: QuestionMarker;
+  onToggleMarker: (questionId: string, marker: QuestionMarker) => void;
+  highlightMap?: HighlightMap;
   isReview: boolean;
   result?: QuestionResult;
 }
@@ -16,8 +24,12 @@ export function ShortAnswerCard({
   question,
   value,
   onChange,
-  isFlagged,
-  onToggleFlag,
+  marker,
+  onToggleMarker,
+  highlightMap,
+  activeHighlightTool,
+  onAddHighlight,
+  onRemoveHighlight,
   isReview,
   result,
 }: ShortAnswerCardProps) {
@@ -29,8 +41,12 @@ export function ShortAnswerCard({
   return (
     <QuestionShell
       question={question}
-      isFlagged={isFlagged}
-      onToggleFlag={onToggleFlag}
+      marker={marker}
+      onToggleMarker={onToggleMarker}
+      highlightMap={highlightMap}
+      activeHighlightTool={activeHighlightTool}
+      onAddHighlight={onAddHighlight}
+      onRemoveHighlight={onRemoveHighlight}
       isReview={isReview}
       result={result}
     >

@@ -45,6 +45,37 @@
   margin: 0.25rem 0;
 }
 
+/* Exam typography font scale levels (A- / A / A+) */
+.exam-scale-normal .exam-prompt-text {
+  font-size: 0.96875rem;
+}
+.exam-scale-normal .exam-option-text {
+  font-size: 0.9375rem;
+}
+.exam-scale-normal .exam-explanation-text {
+  font-size: 0.875rem;
+}
+
+.exam-scale-large .exam-prompt-text {
+  font-size: 1.09375rem;
+}
+.exam-scale-large .exam-option-text {
+  font-size: 1.03125rem;
+}
+.exam-scale-large .exam-explanation-text {
+  font-size: 0.96875rem;
+}
+
+.exam-scale-xlarge .exam-prompt-text {
+  font-size: 1.21875rem;
+}
+.exam-scale-xlarge .exam-option-text {
+  font-size: 1.125rem;
+}
+.exam-scale-xlarge .exam-explanation-text {
+  font-size: 1.0625rem;
+}
+
 /* Respect user reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   html {

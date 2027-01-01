@@ -12,21 +12,25 @@ import type {
   DragDropChip,
   DragDropQuestion,
   DragDropSlot,
+  HighlightMap,
+  QuestionMarker,
   QuestionResult,
   ScoringMode,
 } from '../../types/exam';
-import { MathText } from '../MathText';
+import { MathText, type HighlightInteractionProps } from '../MathText';
 import { QuestionShell } from './QuestionShell';
 
-interface DragDropCardProps {
+interface DragDropCardProps
+  extends Omit<HighlightInteractionProps, 'highlights'> {
   question: DragDropQuestion;
   placements: Record<string, string>; // slotId -> chipId
   onPlaceChip: (questionId: string, slotId: string, chipId: string) => void;
   onRemoveChip: (questionId: string, slotId: string) => void;
   onResetQuestion: (questionId: string) => void;
   scoringMode: ScoringMode;
-  isFlagged: boolean;
-  onToggleFlag: (questionId: string) => void;
+  marker?: QuestionMarker;
+  onToggleMarker: (questionId: string, marker: QuestionMarker) => void;
+  highlightMap?: HighlightMap;
   isReview: boolean;
   result?: QuestionResult;
 }
@@ -38,8 +42,12 @@ export function DragDropCard({
   onRemoveChip,
   onResetQuestion,
   scoringMode,
-  isFlagged,
-  onToggleFlag,
+  marker,
+  onToggleMarker,
+  highlightMap,
+  activeHighlightTool,
+  onAddHighlight,
+  onRemoveHighlight,
   isReview,
   result,
 }: DragDropCardProps) {
@@ -258,8 +266,12 @@ export function DragDropCard({
   return (
     <QuestionShell
       question={question}
-      isFlagged={isFlagged}
-      onToggleFlag={onToggleFlag}
+      marker={marker}
+      onToggleMarker={onToggleMarker}
+      highlightMap={highlightMap}
+      activeHighlightTool={activeHighlightTool}
+      onAddHighlight={onAddHighlight}
+      onRemoveHighlight={onRemoveHighlight}
       isReview={isReview}
       result={result}
     >

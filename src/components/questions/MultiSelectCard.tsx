@@ -1,18 +1,24 @@
-import { Check, CheckCircle2, Info, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Eye, EyeOff, Info, XCircle } from 'lucide-react';
 import type {
+  HighlightMap,
   MultiSelectOptionKey,
   MultiSelectQuestion,
+  QuestionMarker,
   QuestionResult,
 } from '../../types/exam';
-import { MathText } from '../MathText';
+import { MathText, type HighlightInteractionProps } from '../MathText';
 import { QuestionShell } from './QuestionShell';
 
-interface MultiSelectCardProps {
+interface MultiSelectCardProps
+  extends Omit<HighlightInteractionProps, 'highlights'> {
   question: MultiSelectQuestion;
   selectedOptions: MultiSelectOptionKey[];
   onToggleOption: (questionId: string, option: MultiSelectOptionKey) => void;
-  isFlagged: boolean;
-  onToggleFlag: (questionId: string) => void;
+  eliminatedKeys: string[];
+  onToggleEliminate: (questionId: string, optionKey: string) => void;
+  marker?: QuestionMarker;
+  onToggleMarker: (questionId: string, marker: QuestionMarker) => void;
+  highlightMap?: HighlightMap;
   isReview: boolean;
   result?: QuestionResult;
 }
@@ -21,19 +27,30 @@ export function MultiSelectCard({
   question,
   selectedOptions,
   onToggleOption,
-  isFlagged,
-  onToggleFlag,
+  eliminatedKeys,
+  onToggleEliminate,
+  marker,
+  onToggleMarker,
+  highlightMap,
+  activeHighlightTool,
+  onAddHighlight,
+  onRemoveHighlight,
   isReview,
   result,
 }: MultiSelectCardProps) {
   const selectedSet = new Set(selectedOptions);
+  const eliminatedSet = new Set(eliminatedKeys);
   const correctLabels = question.correctOptions.join(', ');
 
   return (
     <QuestionShell
       question={question}
-      isFlagged={isFlagged}
-      onToggleFlag={onToggleFlag}
+      marker={marker}
+      onToggleMarker={onToggleMarker}
+      highlightMap={highlightMap}
+      activeHighlightTool={activeHighlightTool}
+      onAddHighlight={onAddHighlight}
+      onRemoveHighlight={onRemoveHighlight}
       isReview={isReview}
       result={result}
     >
@@ -58,7 +75,8 @@ export function MultiSelectCard({
             </span>{' '}
             · Chọn khớp{' '}
             <span className="font-mono text-teal-700 dark:text-teal-400">
-              {result.correctSubCount ?? 0}/{result.totalSubCount ?? question.correctOptions.length}
+              {result.correctSubCount ?? 0}/
+              {result.totalSubCount ?? question.correctOptions.length}
             </span>{' '}
             ý đúng
           </span>
@@ -75,41 +93,47 @@ export function MultiSelectCard({
       >
         {question.options.map((opt) => {
           const isSelected = selectedSet.has(opt.key);
+          const isEliminated = !isReview && eliminatedSet.has(opt.key);
           const optResult = result?.multiSelectResults?.[opt.key];
           const isCorrectOption =
             optResult?.isCorrectOption ??
             question.correctOptions.includes(opt.key);
 
-          let cardClass =
-            'border-slate-200 bg-white text-slate-800 hover:border-teal-500 hover:bg-teal-50/40 dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-100 dark:hover:border-teal-500 dark:hover:bg-teal-950/30';
+          let wrapperClass =
+            'border-slate-200 bg-white text-slate-800 hover:border-teal-500 hover:bg-teal-50/35 dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-100 dark:hover:border-teal-500 dark:hover:bg-teal-950/25';
           let checkboxClass =
             'border-slate-300 bg-white text-transparent dark:border-slate-600 dark:bg-slate-900';
 
           if (!isReview) {
             if (isSelected) {
-              cardClass =
+              wrapperClass =
                 'border-teal-600 bg-teal-50/80 text-slate-900 ring-1 ring-teal-600 dark:border-teal-500 dark:bg-teal-950/45 dark:text-white dark:ring-teal-500';
               checkboxClass =
                 'border-teal-600 bg-teal-600 text-white dark:border-teal-500 dark:bg-teal-500';
+            } else if (isEliminated) {
+              wrapperClass =
+                'border-slate-200/80 bg-slate-100/70 text-slate-400 opacity-60 dark:border-slate-800 dark:bg-slate-950/30 dark:text-slate-500';
+              checkboxClass =
+                'border-slate-200 bg-slate-100 text-transparent dark:border-slate-800 dark:bg-slate-900';
             }
           } else {
             if (isCorrectOption && isSelected) {
-              cardClass =
+              wrapperClass =
                 'border-emerald-500 bg-emerald-50/80 text-slate-900 ring-1 ring-emerald-500/40 dark:border-emerald-500/80 dark:bg-emerald-950/40 dark:text-emerald-50';
               checkboxClass =
                 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500';
             } else if (isCorrectOption && !isSelected) {
-              cardClass =
+              wrapperClass =
                 'border-dashed border-emerald-500 bg-emerald-50/45 text-slate-900 dark:border-emerald-500/70 dark:bg-emerald-950/25 dark:text-emerald-100';
               checkboxClass =
                 'border-emerald-600 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:bg-emerald-950/80 dark:text-emerald-300';
             } else if (!isCorrectOption && isSelected) {
-              cardClass =
+              wrapperClass =
                 'border-rose-500 bg-rose-50/80 text-slate-900 ring-1 ring-rose-500/40 dark:border-rose-500/80 dark:bg-rose-950/40 dark:text-rose-50';
               checkboxClass =
                 'border-rose-600 bg-rose-600 text-white dark:border-rose-500 dark:bg-rose-500';
             } else {
-              cardClass =
+              wrapperClass =
                 'border-slate-200/80 bg-slate-50/50 text-slate-500 opacity-75 dark:border-slate-800 dark:bg-slate-950/30 dark:text-slate-400';
               checkboxClass =
                 'border-slate-200 bg-slate-100 text-transparent dark:border-slate-700 dark:bg-slate-800';
@@ -117,53 +141,93 @@ export function MultiSelectCard({
           }
 
           return (
-            <button
+            <div
               key={opt.key}
-              type="button"
-              role="checkbox"
-              aria-checked={isSelected}
-              disabled={isReview}
-              onClick={() => onToggleOption(question.id, opt.key)}
-              className={`group flex min-h-[54px] w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 dark:focus-visible:ring-teal-400 dark:focus-visible:ring-offset-slate-900 ${
-                isReview ? 'cursor-default' : 'cursor-pointer'
-              } ${cardClass}`}
+              className={`group flex min-h-[54px] items-stretch overflow-hidden rounded-xl border transition-all ${wrapperClass}`}
             >
-              <div className="flex min-w-0 items-start gap-3">
-                <span
-                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors ${checkboxClass}`}
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={isSelected}
+                disabled={isReview}
+                onClick={() => onToggleOption(question.id, opt.key)}
+                className={`flex min-w-0 flex-1 items-center justify-between gap-3 px-3.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 dark:focus-visible:ring-teal-400 ${
+                  isReview ? 'cursor-default' : 'cursor-pointer'
+                }`}
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span
+                    className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors ${checkboxClass}`}
+                  >
+                    {(isSelected || (isReview && isCorrectOption)) && (
+                      <Check
+                        className="h-3.5 w-3.5 stroke-[3]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                  <span className="mt-0.5 font-mono text-sm font-bold text-slate-600 dark:text-slate-300">
+                    {opt.key}.
+                  </span>
+                  <span
+                    className={`exam-option-text min-w-0 leading-snug ${
+                      isEliminated ? 'line-through decoration-slate-500/80' : ''
+                    }`}
+                  >
+                    <MathText content={opt.text} />
+                  </span>
+                </div>
+
+                {isReview && isCorrectOption && isSelected && (
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">Đúng</span>
+                  </span>
+                )}
+
+                {isReview && isCorrectOption && !isSelected && (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-100/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
+                    Thiếu
+                  </span>
+                )}
+
+                {isReview && !isCorrectOption && isSelected && (
+                  <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                    <XCircle className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">Chọn thừa</span>
+                  </span>
+                )}
+              </button>
+
+              {!isReview && (
+                <button
+                  type="button"
+                  aria-pressed={isEliminated}
+                  aria-label={
+                    isEliminated
+                      ? `Bỏ gạch loại trừ phương án ${opt.key}`
+                      : `Gạch bỏ loại trừ phương án ${opt.key}`
+                  }
+                  title={
+                    isEliminated
+                      ? 'Khôi phục phương án'
+                      : 'Gạch bỏ phương án loại trừ'
+                  }
+                  onClick={() => onToggleEliminate(question.id, opt.key)}
+                  className={`inline-flex min-w-10 shrink-0 cursor-pointer items-center justify-center border-l px-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 ${
+                    isEliminated
+                      ? 'border-slate-200 bg-slate-200/70 text-slate-700 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                      : 'border-slate-200/70 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-800 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+                  }`}
                 >
-                  {(isSelected || (isReview && isCorrectOption)) && (
-                    <Check className="h-3.5 w-3.5 stroke-[3]" aria-hidden="true" />
+                  {isEliminated ? (
+                    <Eye className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <EyeOff className="h-4 w-4" aria-hidden="true" />
                   )}
-                </span>
-                <span className="mt-0.5 font-mono text-sm font-bold text-slate-600 dark:text-slate-300">
-                  {opt.key}.
-                </span>
-                <span className="min-w-0 text-[15px] leading-snug">
-                  <MathText content={opt.text} />
-                </span>
-              </div>
-
-              {isReview && isCorrectOption && isSelected && (
-                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">Đúng</span>
-                </span>
+                </button>
               )}
-
-              {isReview && isCorrectOption && !isSelected && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-100/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300">
-                  Thiếu
-                </span>
-              )}
-
-              {isReview && !isCorrectOption && isSelected && (
-                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-300">
-                  <XCircle className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">Chọn thừa</span>
-                </span>
-              )}
-            </button>
+            </div>
           );
         })}
       </div>
