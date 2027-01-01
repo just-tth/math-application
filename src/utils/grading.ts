@@ -11,6 +11,7 @@ import type {
   QuestionResult,
   QuestionType,
   ScoringMode,
+  ShortAnswerBlankResult,
   TrueFalseStatementKey,
   TrueFalseStatementResult,
   TypeBreakdown,
@@ -69,6 +70,7 @@ export function createEmptyAnswers(): UserAnswers {
     multiSelect: {},
     trueFalse: {},
     shortAnswer: {},
+    shortAnswerBlanks: {},
     dragDrop: {},
   };
 }
@@ -131,7 +133,7 @@ export function isShortAnswerCorrect(
 
 /**
  * Returns true if the student has provided at least one response for the question.
- * For True/False and Drag/Drop, partial interaction counts as answered.
+ * For True/False, multi-blank Short Answer, and Drag/Drop, partial interaction counts as answered.
  */
 export function isQuestionAnswered(
   question: Question,
@@ -149,8 +151,16 @@ export function isQuestionAnswered(
         (statement) => typeof entry[statement.key] === 'boolean',
       );
     }
-    case 'short_answer':
+    case 'short_answer': {
+      if (question.blanks && question.blanks.length > 0) {
+        const entry = answers.shortAnswerBlanks?.[question.id];
+        if (!entry) return false;
+        return question.blanks.some(
+          (blank) => (entry[blank.id] ?? '').trim().length > 0,
+        );
+      }
       return (answers.shortAnswer[question.id] ?? '').trim().length > 0;
+    }
     case 'drag_drop': {
       const entry = answers.dragDrop[question.id];
       if (!entry) return false;
@@ -178,8 +188,16 @@ export function isQuestionComplete(
         (statement) => typeof entry[statement.key] === 'boolean',
       );
     }
-    case 'short_answer':
+    case 'short_answer': {
+      if (question.blanks && question.blanks.length > 0) {
+        const entry = answers.shortAnswerBlanks?.[question.id];
+        if (!entry) return false;
+        return question.blanks.every(
+          (blank) => (entry[blank.id] ?? '').trim().length > 0,
+        );
+      }
       return (answers.shortAnswer[question.id] ?? '').trim().length > 0;
+    }
     case 'drag_drop': {
       const entry = answers.dragDrop[question.id];
       if (!entry) return false;
@@ -190,8 +208,9 @@ export function isQuestionComplete(
 
 /**
  * Grades a single question against the student's answers under the active scoringMode.
- * - `thpt_2025`: tiered rubric for True/False (0/0.1/0.25/0.5/1.0), proportional Drag/Drop.
- * - `tsa_all_or_nothing`: Multi-Select, True/False, and Drag/Drop require 100% match for full points.
+ * - `thpt_2025`: tiered rubric for 4-statement True/False (0/0.1/0.25/0.5/1.0), proportional Drag/Drop & multi-blank.
+ * - `tsa_all_or_nothing`: Multi-Select, 2-4 statement True/False, multi-blank Short Answer, and Drag/Drop
+ *   require 100% match across all sub-items to earn full points.
  */
 export function gradeQuestion(
   question: Question,
@@ -289,10 +308,9 @@ export function gradeQuestion(
 
     case 'true_false': {
       const entry = answers.trueFalse[question.id] ?? {};
-      const statementResults = {} as Record<
-        TrueFalseStatementKey,
-        TrueFalseStatementResult
-      >;
+      const statementResults: Partial<
+        Record<TrueFalseStatementKey, TrueFalseStatementResult>
+      > = {};
       let correctSubCount = 0;
       let answeredSubCount = 0;
 
@@ -314,7 +332,8 @@ export function gradeQuestion(
       }
 
       const totalSubCount = question.statements.length;
-      const isAllCorrect = correctSubCount === totalSubCount;
+      const isAllCorrect =
+        totalSubCount > 0 && correctSubCount === totalSubCount;
       let earned: number;
       let status: QuestionResult['status'];
 
@@ -330,7 +349,12 @@ export function gradeQuestion(
           status = 'incorrect';
         }
       } else {
-        const ratio = gradeTrueFalseCount(correctSubCount);
+        const ratio =
+          totalSubCount === 4
+            ? gradeTrueFalseCount(correctSubCount)
+            : totalSubCount > 0
+              ? correctSubCount / totalSubCount
+              : 0;
         earned = roundScore(ratio * question.points);
         if (answeredSubCount === 0) {
           status = 'unanswered';
@@ -360,6 +384,76 @@ export function gradeQuestion(
     }
 
     case 'short_answer': {
+      if (question.blanks && question.blanks.length > 0) {
+        const entry = answers.shortAnswerBlanks?.[question.id] ?? {};
+        const blankResults: Record<string, ShortAnswerBlankResult> = {};
+        let correctSubCount = 0;
+        let answeredSubCount = 0;
+
+        for (const blank of question.blanks) {
+          const rawValue = entry[blank.id] ?? '';
+          if (rawValue.trim().length > 0) {
+            answeredSubCount += 1;
+          }
+          const isCorrect = isShortAnswerCorrect(
+            rawValue,
+            blank.acceptedAnswers,
+          );
+          if (isCorrect) {
+            correctSubCount += 1;
+          }
+          blankResults[blank.id] = {
+            rawValue,
+            displayAnswer: blank.displayAnswer,
+            isCorrect,
+          };
+        }
+
+        const totalSubCount = question.blanks.length;
+        const isAllCorrect = correctSubCount === totalSubCount;
+        let earned: number;
+        let status: QuestionResult['status'];
+
+        if (scoringMode === 'tsa_all_or_nothing') {
+          if (answeredSubCount === 0) {
+            earned = 0;
+            status = 'unanswered';
+          } else if (isAllCorrect) {
+            earned = max;
+            status = 'correct';
+          } else {
+            earned = 0;
+            status = 'incorrect';
+          }
+        } else {
+          earned = roundScore((correctSubCount / totalSubCount) * question.points);
+          if (answeredSubCount === 0) {
+            status = 'unanswered';
+          } else if (isAllCorrect) {
+            status = 'correct';
+          } else if (earned > 0) {
+            status = 'partial';
+          } else {
+            status = 'incorrect';
+          }
+        }
+
+        return {
+          questionId: question.id,
+          questionNumber: question.number,
+          part: question.part,
+          type: question.type,
+          earned,
+          max,
+          status,
+          isAnswered: answered,
+          isComplete: complete,
+          blankResults,
+          correctSubCount,
+          totalSubCount,
+        };
+      }
+
       const raw = answers.shortAnswer[question.id] ?? '';
       if (raw.trim().length === 0) {
         return {

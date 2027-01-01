@@ -1,7 +1,12 @@
 import katex from 'katex';
 import { describe, expect, it } from 'vitest';
 import { EXAMS_BY_TYPE, SAMPLE_FILES_BY_TYPE, THPT_EXAM, TSA_EXAM } from '../data/exams';
-import type { Exam, UserAnswers } from '../types/exam';
+import type {
+  Exam,
+  ShortAnswerQuestion,
+  TrueFalseQuestion,
+  UserAnswers,
+} from '../types/exam';
 import {
   createEmptyAnswers,
   gradeExam,
@@ -448,5 +453,136 @@ describe('TSA All-or-Nothing scoring mode (tsa_all_or_nothing)', () => {
       ['short_answer', 8, 8],
       ['drag_drop', 6, 6],
     ]);
+  });
+});
+
+describe('Multi-blank ShortAnswer & flexible 2/3/4-statement TSA True/False', () => {
+  const multiBlankQ: ShortAnswerQuestion = {
+    id: 'tsa-mb-1',
+    number: 4,
+    part: 1,
+    type: 'short_answer',
+    points: 1,
+    prompt: 'Tìm (1) giá trị lớn nhất và (2) giá trị nhỏ nhất.',
+    acceptedAnswers: [],
+    blanks: [
+      {
+        id: '1',
+        label: '(1) Giá trị lớn nhất',
+        acceptedAnswers: ['2.5'],
+        displayAnswer: '2,5',
+      },
+      {
+        id: '2',
+        label: '(2) Giá trị nhỏ nhất',
+        acceptedAnswers: ['-1.5'],
+        displayAnswer: '-1,5',
+      },
+    ],
+    explanation: 'Giải thích mẫu.',
+  };
+
+  it('tracks answered vs complete and normalizes comma/dot/Unicode minus across multi-blanks', () => {
+    const empty = createEmptyAnswers();
+    expect(isQuestionAnswered(multiBlankQ, empty)).toBe(false);
+    expect(isQuestionComplete(multiBlankQ, empty)).toBe(false);
+
+    const emptyRes = gradeQuestion(multiBlankQ, empty, 'tsa_all_or_nothing');
+    expect(emptyRes.status).toBe('unanswered');
+    expect(emptyRes.earned).toBe(0);
+    expect(emptyRes.correctSubCount).toBe(0);
+    expect(emptyRes.totalSubCount).toBe(2);
+
+    // Partial: only blank (1) filled correctly
+    const partial = createEmptyAnswers();
+    partial.shortAnswerBlanks[multiBlankQ.id] = { '1': ' 2,50 ' };
+    expect(isQuestionAnswered(multiBlankQ, partial)).toBe(true);
+    expect(isQuestionComplete(multiBlankQ, partial)).toBe(false);
+
+    const tsaPartialRes = gradeQuestion(
+      multiBlankQ,
+      partial,
+      'tsa_all_or_nothing',
+    );
+    expect(tsaPartialRes.earned).toBe(0);
+    expect(tsaPartialRes.status).toBe('incorrect');
+    expect(tsaPartialRes.correctSubCount).toBe(1);
+    expect(tsaPartialRes.totalSubCount).toBe(2);
+    expect(tsaPartialRes.blankResults?.['1']?.isCorrect).toBe(true);
+    expect(tsaPartialRes.blankResults?.['2']?.isCorrect).toBe(false);
+
+    // Proportional under thpt_2025
+    const thptPartialRes = gradeQuestion(multiBlankQ, partial, 'thpt_2025');
+    expect(thptPartialRes.earned).toBe(0.5);
+    expect(thptPartialRes.status).toBe('partial');
+
+    // Both blanks right with comma + Unicode minus
+    const full = createEmptyAnswers();
+    full.shortAnswerBlanks[multiBlankQ.id] = {
+      '1': '2,5',
+      '2': '−1,50',
+    };
+    expect(isQuestionComplete(multiBlankQ, full)).toBe(true);
+    const fullRes = gradeQuestion(multiBlankQ, full, 'tsa_all_or_nothing');
+    expect(fullRes.earned).toBe(1);
+    expect(fullRes.status).toBe('correct');
+    expect(fullRes.correctSubCount).toBe(2);
+    expect(fullRes.blankResults?.['1']?.isCorrect).toBe(true);
+    expect(fullRes.blankResults?.['2']?.isCorrect).toBe(true);
+  });
+
+  it('grades 2-statement, 3-statement, and 4-statement numbered TSA True/False strictly All-or-Nothing', () => {
+    const makeNumberedTf = (count: 2 | 3 | 4): TrueFalseQuestion => {
+      const keys = (['1', '2', '3', '4'] as const).slice(0, count);
+      return {
+        id: `tsa-tf-${count}`,
+        number: 10 + count,
+        part: 1,
+        type: 'true_false',
+        labelStyle: 'number',
+        points: 1,
+        prompt: `Câu Đúng/Sai gồm ${count} phát biểu.`,
+        statements: keys.map((key, idx) => ({
+          key,
+          text: `Phát biểu (${key})`,
+          correct: idx % 2 === 0,
+        })),
+        explanation: 'Giải thích mẫu.',
+      };
+    };
+
+    for (const count of [2, 3, 4] as const) {
+      const q = makeNumberedTf(count);
+
+      // Unanswered
+      const emptyRes = gradeQuestion(q, createEmptyAnswers(), 'tsa_all_or_nothing');
+      expect(emptyRes.status).toBe('unanswered');
+      expect(emptyRes.earned).toBe(0);
+      expect(emptyRes.totalSubCount).toBe(count);
+
+      // Missing just the last statement -> 0 points under TSA All-or-Nothing
+      const almost = createEmptyAnswers();
+      almost.trueFalse[q.id] = {};
+      q.statements.forEach((st, idx) => {
+        almost.trueFalse[q.id][st.key] =
+          idx < count - 1 ? st.correct : !st.correct;
+      });
+      const almostRes = gradeQuestion(q, almost, 'tsa_all_or_nothing');
+      expect(almostRes.earned).toBe(0);
+      expect(almostRes.status).toBe('incorrect');
+      expect(almostRes.correctSubCount).toBe(count - 1);
+      expect(almostRes.totalSubCount).toBe(count);
+
+      // All statements right -> full 1.00 point
+      const allRight = createEmptyAnswers();
+      allRight.trueFalse[q.id] = {};
+      for (const st of q.statements) {
+        allRight.trueFalse[q.id][st.key] = st.correct;
+      }
+      const allRes = gradeQuestion(q, allRight, 'tsa_all_or_nothing');
+      expect(allRes.earned).toBe(1);
+      expect(allRes.status).toBe('correct');
+      expect(allRes.correctSubCount).toBe(count);
+    }
   });
 });
