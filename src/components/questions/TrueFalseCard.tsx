@@ -1,6 +1,7 @@
 import { Check, X } from 'lucide-react';
 import type {
   QuestionResult,
+  ScoringMode,
   TrueFalseQuestion,
   TrueFalseStatementKey,
 } from '../../types/exam';
@@ -15,6 +16,7 @@ interface TrueFalseCardProps {
     statementKey: TrueFalseStatementKey,
     value: boolean,
   ) => void;
+  scoringMode: ScoringMode;
   isFlagged: boolean;
   onToggleFlag: (questionId: string) => void;
   isReview: boolean;
@@ -25,11 +27,15 @@ export function TrueFalseCard({
   question,
   selections,
   onSelect,
+  scoringMode,
   isFlagged,
   onToggleFlag,
   isReview,
   result,
 }: TrueFalseCardProps) {
+  const totalStatements = result?.totalSubCount ?? question.statements.length;
+  const correctCount = result?.correctSubCount ?? 0;
+
   return (
     <QuestionShell
       question={question}
@@ -38,21 +44,31 @@ export function TrueFalseCard({
       isReview={isReview}
       result={result}
     >
-      {/* Post-submit THPT 2025 rubric summary */}
+      {/* Post-submit rubric summary (THPT tiered vs TSA All-or-Nothing) */}
       {isReview && result && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/60">
           <span className="font-semibold text-slate-800 dark:text-slate-200">
             Kết quả:{' '}
             <span className="font-mono text-blue-700 dark:text-blue-400">
-              {result.correctSubCount ?? 0}/{result.totalSubCount ?? 4} ý đúng
+              {correctCount}/{totalStatements} ý đúng
             </span>{' '}
             ·{' '}
-            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-              +{result.earned.toFixed(2)}đ
+            <span
+              className={`font-mono font-bold ${
+                result.earned > 0
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-rose-700 dark:text-rose-400'
+              }`}
+            >
+              {result.earned > 0
+                ? `+${result.earned.toFixed(2)}đ`
+                : `0.00 / ${result.max.toFixed(2)}đ`}
             </span>
           </span>
           <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-            1 ý: 0,10đ · 2 ý: 0,25đ · 3 ý: 0,50đ · 4 ý: 1,00đ
+            {scoringMode === 'tsa_all_or_nothing'
+              ? `Quy chế TSA: Cần đúng cả ${totalStatements}/${totalStatements} ý để nhận trọn ${question.points.toFixed(2)}đ`
+              : '1 ý: 0,10đ · 2 ý: 0,25đ · 3 ý: 0,50đ · 4 ý: 1,00đ'}
           </span>
         </div>
       )}

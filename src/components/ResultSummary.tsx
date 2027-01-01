@@ -4,13 +4,15 @@ import {
   Clock,
   FileSearch,
   RotateCcw,
+  ShieldCheck,
   TimerOff,
   Upload,
 } from 'lucide-react';
-import type { GradingResult } from '../types/exam';
+import type { ExamType, GradingResult } from '../types/exam';
 import { formatClock } from './ExamSidebar';
 
 interface ResultSummaryProps {
+  examType: ExamType;
   result: GradingResult;
   elapsedSeconds: number;
   wasAutoSubmitted: boolean;
@@ -20,6 +22,7 @@ interface ResultSummaryProps {
 }
 
 export function ResultSummary({
+  examType,
   result,
   elapsedSeconds,
   wasAutoSubmitted,
@@ -27,25 +30,29 @@ export function ResultSummary({
   onRetryExam,
   onNewUpload,
 }: ResultSummaryProps) {
+  const isTsa = examType === 'tsa';
   const accuracyPercent =
     result.totalMax > 0
       ? Math.round((result.totalEarned / result.totalMax) * 100)
       : 0;
 
+  // Percentage-based performance badge works across both 10.00-pt THPT and 40.00-pt TSA
   const gradeBadge = (() => {
-    if (result.totalEarned >= 8.5) {
+    if (accuracyPercent >= 85) {
       return {
         label: 'Xuất sắc',
         cls: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-500/30',
       };
     }
-    if (result.totalEarned >= 7.0) {
+    if (accuracyPercent >= 70) {
       return {
         label: 'Khá tốt',
-        cls: 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-500/30',
+        cls: isTsa
+          ? 'bg-teal-50 text-teal-800 ring-teal-600/20 dark:bg-teal-950/60 dark:text-teal-300 dark:ring-teal-500/30'
+          : 'bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-500/30',
       };
     }
-    if (result.totalEarned >= 5.0) {
+    if (accuracyPercent >= 50) {
       return {
         label: 'Đạt yêu cầu',
         cls: 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-500/30',
@@ -67,9 +74,15 @@ export function ResultSummary({
       <div className="flex flex-col gap-5 border-b border-slate-100 pb-6 md:flex-row md:items-center md:justify-between dark:border-slate-800">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                isTsa
+                  ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                  : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+              }`}
+            >
               <Award className="h-3.5 w-3.5" aria-hidden="true" />
-              Đã hoàn thành bài thi
+              {isTsa ? 'Hoàn thành bài thi TSA' : 'Hoàn thành bài thi THPT'}
             </span>
             <span
               className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${gradeBadge.cls}`}
@@ -92,6 +105,13 @@ export function ResultSummary({
               / {result.totalMax.toFixed(2)} điểm
             </span>
           </div>
+
+          <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {result.scoringMode === 'tsa_all_or_nothing'
+              ? 'Quy chế TSA (HUST): Đúng toàn bộ các ý trong câu mới được tính điểm.'
+              : 'Quy chế THPT 2025 (Bộ GD&ĐT): Phần II chấm bậc thang 0,10 → 0,25 → 0,50 → 1,00đ.'}
+          </p>
         </div>
 
         {/* Metrics Summary */}
@@ -127,81 +147,143 @@ export function ResultSummary({
           <span className="text-slate-600 dark:text-slate-300">
             Tỉ lệ điểm đạt được
           </span>
-          <span className="font-mono text-blue-700 dark:text-blue-400">
+          <span
+            className={`font-mono ${
+              isTsa
+                ? 'text-teal-700 dark:text-teal-400'
+                : 'text-blue-700 dark:text-blue-400'
+            }`}
+          >
             {accuracyPercent}%
           </span>
         </div>
         <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
           <div
-            className="h-full rounded-full bg-blue-600 transition-all duration-500 dark:bg-blue-500"
+            className={`h-full rounded-full transition-all duration-500 ${
+              isTsa
+                ? 'bg-teal-600 dark:bg-teal-500'
+                : 'bg-blue-600 dark:bg-blue-500'
+            }`}
             style={{ width: `${accuracyPercent}%` }}
           />
         </div>
       </div>
 
-      {/* Part-by-Part Breakdown */}
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {result.partBreakdown.map((part) => {
-          const pct =
-            part.max > 0 ? Math.round((part.earned / part.max) * 100) : 0;
-          return (
-            <div
-              key={part.part}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold tracking-wide text-blue-700 uppercase dark:text-blue-400">
-                    Phần {part.roman}
-                  </span>
-                  <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-                    {part.earned.toFixed(2)} / {part.max.toFixed(2)}đ
-                  </span>
+      {/* Breakdown Grid: 3 Parts for THPT vs 5 Question Types for TSA */}
+      {!isTsa ? (
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {result.partBreakdown.map((part) => {
+            const pct =
+              part.max > 0 ? Math.round((part.earned / part.max) * 100) : 0;
+            return (
+              <div
+                key={part.part}
+                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold tracking-wide text-blue-700 uppercase dark:text-blue-400">
+                      Phần {part.roman}
+                    </span>
+                    <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
+                      {part.earned.toFixed(2)} / {part.max.toFixed(2)}đ
+                    </span>
+                  </div>
+                  <p className="mt-1 line-clamp-1 text-xs font-medium text-slate-600 dark:text-slate-400">
+                    {part.title.replace(/^Phần\s+[IVX]+\.\s*/i, '')}
+                  </p>
                 </div>
-                <p className="mt-1 line-clamp-1 text-xs font-medium text-slate-600 dark:text-slate-400">
-                  {part.title.replace(/^Phần\s+[IVX]+\.\s*/i, '')}
-                </p>
-              </div>
 
-              <div className="mt-3">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                  <div
-                    className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium">
-                  <span className="text-emerald-700 dark:text-emerald-400">
-                    {part.correctCount} đúng
-                  </span>
-                  {part.partialCount > 0 && (
-                    <span className="text-amber-700 dark:text-amber-400">
-                      · {part.partialCount} một phần
+                <div className="mt-3">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium">
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      {part.correctCount} đúng
                     </span>
-                  )}
-                  {part.incorrectCount > 0 && (
-                    <span className="text-rose-700 dark:text-rose-400">
-                      · {part.incorrectCount} sai
-                    </span>
-                  )}
-                  {part.unansweredCount > 0 && (
-                    <span className="text-slate-500 dark:text-slate-400">
-                      · {part.unansweredCount} trống
-                    </span>
-                  )}
+                    {part.partialCount > 0 && (
+                      <span className="text-amber-700 dark:text-amber-400">
+                        · {part.partialCount} một phần
+                      </span>
+                    )}
+                    {part.incorrectCount > 0 && (
+                      <span className="text-rose-700 dark:text-rose-400">
+                        · {part.incorrectCount} sai
+                      </span>
+                    )}
+                    {part.unansweredCount > 0 && (
+                      <span className="text-slate-500 dark:text-slate-400">
+                        · {part.unansweredCount} trống
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {result.typeBreakdown.map((item) => {
+            const pct =
+              item.max > 0 ? Math.round((item.earned / item.max) * 100) : 0;
+            return (
+              <div
+                key={item.type}
+                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60"
+              >
+                <div>
+                  <span className="text-xs font-bold text-teal-700 dark:text-teal-400">
+                    {item.label}
+                  </span>
+                  <p className="mt-1 font-mono text-xs font-bold text-slate-900 dark:text-white">
+                    {item.earned.toFixed(2)} / {item.max.toFixed(2)}đ
+                  </p>
+                </div>
+
+                <div className="mt-3">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-teal-600 dark:bg-teal-500"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1 text-[11px] font-medium">
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      {item.correctCount} đúng
+                    </span>
+                    {item.incorrectCount > 0 && (
+                      <span className="text-rose-700 dark:text-rose-400">
+                        · {item.incorrectCount} sai
+                      </span>
+                    )}
+                    {item.unansweredCount > 0 && (
+                      <span className="text-slate-500 dark:text-slate-400">
+                        · {item.unansweredCount} trống
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Action Buttons */}
       <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-5 dark:border-slate-800">
         <button
           type="button"
           onClick={onViewDetails}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:bg-blue-600 dark:hover:bg-blue-500 dark:focus-visible:ring-blue-400 dark:focus-visible:ring-offset-slate-900"
+          className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-4 text-sm font-semibold text-white shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
+            isTsa
+              ? 'bg-teal-700 hover:bg-teal-800 focus-visible:ring-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500'
+              : 'bg-blue-700 hover:bg-blue-800 focus-visible:ring-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500'
+          }`}
         >
           <FileSearch className="h-4 w-4" aria-hidden="true" />
           Xem chi tiết từng câu

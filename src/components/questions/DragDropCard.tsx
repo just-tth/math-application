@@ -13,6 +13,7 @@ import type {
   DragDropQuestion,
   DragDropSlot,
   QuestionResult,
+  ScoringMode,
 } from '../../types/exam';
 import { MathText } from '../MathText';
 import { QuestionShell } from './QuestionShell';
@@ -23,6 +24,7 @@ interface DragDropCardProps {
   onPlaceChip: (questionId: string, slotId: string, chipId: string) => void;
   onRemoveChip: (questionId: string, slotId: string) => void;
   onResetQuestion: (questionId: string) => void;
+  scoringMode: ScoringMode;
   isFlagged: boolean;
   onToggleFlag: (questionId: string) => void;
   isReview: boolean;
@@ -35,6 +37,7 @@ export function DragDropCard({
   onPlaceChip,
   onRemoveChip,
   onResetQuestion,
+  scoringMode,
   isFlagged,
   onToggleFlag,
   isReview,
@@ -265,17 +268,27 @@ export function DragDropCard({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/60">
           <span className="font-semibold text-slate-800 dark:text-slate-200">
             Kết quả:{' '}
-            <span className="font-mono text-blue-700 dark:text-blue-400">
-              {result.correctSubCount ?? 0}/{result.totalSubCount ?? 4} vị trí
-              đúng
+            <span className="font-mono text-teal-700 dark:text-teal-400">
+              {result.correctSubCount ?? 0}/
+              {result.totalSubCount ?? question.slots.length} vị trí đúng
             </span>{' '}
             ·{' '}
-            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-              +{result.earned.toFixed(2)} / {result.max.toFixed(2)}đ
+            <span
+              className={`font-mono font-bold ${
+                result.earned > 0
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-rose-700 dark:text-rose-400'
+              }`}
+            >
+              {result.earned > 0
+                ? `+${result.earned.toFixed(2)} / ${result.max.toFixed(2)}đ`
+                : `0.00 / ${result.max.toFixed(2)}đ`}
             </span>
           </span>
           <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-            0,25đ / mỗi vị trí đúng
+            {scoringMode === 'tsa_all_or_nothing'
+              ? `Quy chế TSA: Cần đúng cả ${question.slots.length}/${question.slots.length} vị trí để đạt trọn ${question.points.toFixed(2)}đ`
+              : `${(question.points / Math.max(1, question.slots.length)).toFixed(2)}đ / mỗi vị trí đúng`}
           </span>
         </div>
       )}
@@ -383,9 +396,9 @@ export function DragDropCard({
       ) : (
         <div className="space-y-3">
           <div className="hidden grid-cols-[1fr_28px_1fr] gap-3 px-1 text-xs font-semibold tracking-wide text-slate-500 uppercase sm:grid dark:text-slate-400">
-            <span>Hàm số</span>
+            <span>{question.leftColumnTitle ?? 'Biểu thức / Nội dung'}</span>
             <span />
-            <span>Họ nguyên hàm tương ứng</span>
+            <span>{question.rightColumnTitle ?? 'Thẻ tương ứng'}</span>
           </div>
           {question.slots.map((slot, index) => (
             <div
