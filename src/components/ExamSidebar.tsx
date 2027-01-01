@@ -349,7 +349,7 @@ export function ExamSidebar({
       {/* Desktop Sticky Sidebar */}
       <aside
         aria-label="Bảng điều khiển và danh sách câu hỏi"
-        className="hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto"
+        className="sidebar-scroll hidden lg:sticky lg:top-20 lg:block lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto"
       >
         <div className="space-y-3 pb-1">
           {/* Timer / Score card */}

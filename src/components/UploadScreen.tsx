@@ -340,33 +340,42 @@ export function UploadScreen({
   }).filter((item) => item.count > 0);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-      {/* Focused Academic Hero */}
-      <section className="mx-auto max-w-3xl text-center">
-        <div
-          className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-semibold ${
-            isTsa
-              ? 'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800/80 dark:bg-teal-950/60 dark:text-teal-300'
-              : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300'
-          }`}
-        >
-          <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          Chuẩn quy chế THPT 2025 &amp; TSA ĐHBK Hà Nội · Hiển thị KaTeX
+    <main className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10">
+      {/* Focused Academic Hero with subtle Swiss dot-grid panel */}
+      <section
+        className={`academic-hero-grid relative overflow-hidden rounded-3xl border px-5 py-8 text-center shadow-2xs transition-colors sm:px-10 sm:py-10 ${
+          isTsa
+            ? 'border-teal-200/80 bg-gradient-to-b from-teal-50/65 via-white/90 to-white dark:border-teal-900/60 dark:from-teal-950/35 dark:via-slate-900/95 dark:to-slate-900'
+            : 'border-blue-200/80 bg-gradient-to-b from-blue-50/65 via-white/90 to-white dark:border-blue-900/60 dark:from-blue-950/35 dark:via-slate-900/95 dark:to-slate-900'
+        }`}
+      >
+        <div className="mx-auto max-w-3xl">
+          <div
+            className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-semibold ${
+              isTsa
+                ? 'border-teal-200 bg-white/90 text-teal-800 shadow-2xs dark:border-teal-800/80 dark:bg-teal-950/70 dark:text-teal-300'
+                : 'border-blue-200 bg-white/90 text-blue-700 shadow-2xs dark:border-blue-800/80 dark:bg-blue-950/70 dark:text-blue-300'
+            }`}
+          >
+            <BookOpenCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Chuẩn quy chế THPT 2025 &amp; TSA ĐHBK Hà Nội · Hiển thị KaTeX
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
+            Phòng Thi Toán Trực Tuyến Chuẩn Quy Chế
+          </h1>
+          <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
+            Chọn đúng định dạng kỳ thi{' '}
+            <span className="font-semibold text-blue-700 dark:text-blue-400">
+              THPT Quốc gia (90 phút)
+            </span>{' '}
+            hoặc{' '}
+            <span className="font-semibold text-teal-700 dark:text-teal-400">
+              TSA Tư duy Toán học (60 phút)
+            </span>
+            , hoặc kéo thả trực tiếp bộ file đề thi để hệ thống tự động nhận
+            diện.
+          </p>
         </div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
-          Phòng Thi Toán Trực Tuyến Chuẩn Quy Chế
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
-          Chọn đúng định dạng kỳ thi{' '}
-          <span className="font-semibold text-blue-700 dark:text-blue-400">
-            THPT Quốc gia (90 phút)
-          </span>{' '}
-          hoặc{' '}
-          <span className="font-semibold text-teal-700 dark:text-teal-400">
-            TSA Tư duy Toán học (60 phút)
-          </span>
-          , hoặc kéo thả trực tiếp bộ file đề thi để hệ thống tự động nhận diện.
-        </p>
       </section>
 
       {/* STEP 1: Exam Type Selector */}

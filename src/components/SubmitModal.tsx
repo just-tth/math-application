@@ -7,9 +7,11 @@ import {
   LogOut,
   X,
 } from 'lucide-react';
+import type { ExamType } from '../types/exam';
 
 interface SubmitModalProps {
   isOpen: boolean;
+  examType: ExamType;
   answeredCount: number;
   incompleteCount: number;
   totalQuestions: number;
@@ -21,6 +23,7 @@ interface SubmitModalProps {
 
 export function SubmitModal({
   isOpen,
+  examType,
   answeredCount,
   incompleteCount,
   totalQuestions,
@@ -29,6 +32,7 @@ export function SubmitModal({
   onClose,
   onConfirmSubmit,
 }: SubmitModalProps) {
+  const isTsa = examType === 'tsa';
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -61,7 +65,13 @@ export function SubmitModal({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-400">
+            <div
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                isTsa
+                  ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-400'
+                  : 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-400'
+              }`}
+            >
               <CheckCheck className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
@@ -90,7 +100,13 @@ export function SubmitModal({
         {/* Summary Metrics (2x2 grid for clarity across 4 stats) */}
         <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center dark:border-slate-800 dark:bg-slate-950/60">
-            <p className="font-mono text-lg font-bold text-blue-700 dark:text-blue-400">
+            <p
+              className={`font-mono text-lg font-bold ${
+                isTsa
+                  ? 'text-teal-700 dark:text-teal-400'
+                  : 'text-blue-700 dark:text-blue-400'
+              }`}
+            >
               {answeredCount}/{totalQuestions}
             </p>
             <p className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -222,7 +238,11 @@ export function SubmitModal({
           <button
             type="button"
             onClick={onConfirmSubmit}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:bg-blue-600 dark:hover:bg-blue-500 dark:focus-visible:ring-blue-400 dark:focus-visible:ring-offset-slate-900"
+            className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
+              isTsa
+                ? 'bg-teal-700 hover:bg-teal-800 focus-visible:ring-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500'
+                : 'bg-blue-700 hover:bg-blue-800 focus-visible:ring-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500'
+            }`}
           >
             <CheckCheck className="h-4 w-4" aria-hidden="true" />
             Xác nhận nộp bài

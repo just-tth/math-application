@@ -1065,6 +1065,7 @@ export default function App() {
       {/* Modals */}
       <SubmitModal
         isOpen={isSubmitModalOpen}
+        examType={examType}
         answeredCount={answeredCount}
         incompleteCount={incompleteCount}
         totalQuestions={exam.questions.length}
@@ -1079,6 +1080,16 @@ export default function App() {
         onClose={() => setIsLeaveModalOpen(false)}
         onConfirmLeave={handleConfirmLeave}
       />
+
+      {/* Subtle Swiss Academic Footer */}
+      {screen === 'upload' && (
+        <footer className="border-t border-slate-200/80 py-6 text-center text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400">
+          <div className="mx-auto max-w-5xl px-4">
+            MathExam · Giao diện phòng thi Toán chuẩn quy chế THPT 2025 (Bộ
+            GD&amp;ĐT) &amp; TSA (ĐHBK Hà Nội)
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

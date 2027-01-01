@@ -53,6 +53,7 @@ export function DragDropCard({
 }: DragDropCardProps) {
   const [selectedChipId, setSelectedChipId] = useState<string | null>(null);
   const [dragOverSlotId, setDragOverSlotId] = useState<string | null>(null);
+  const isTsa = scoringMode === 'tsa_all_or_nothing';
 
   const chipMap = new Map<string, DragDropChip>(
     question.chips.map((chip) => [chip.id, chip]),
@@ -140,19 +141,23 @@ export function DragDropCard({
     const isDragTarget = dragOverSlotId === slot.id;
     const isAwaitingPlacement = Boolean(!isReview && activeSelectedChip);
 
-    let slotStyle =
-      'border-dashed border-slate-300 bg-slate-50/90 text-slate-500 hover:border-blue-400 hover:bg-blue-50/40 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-400 dark:hover:border-blue-500 dark:hover:bg-blue-950/30';
+    let slotStyle = isTsa
+      ? 'border-dashed border-slate-300 bg-slate-50/90 text-slate-500 hover:border-teal-500 hover:bg-teal-50/40 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-400 dark:hover:border-teal-500 dark:hover:bg-teal-950/30'
+      : 'border-dashed border-slate-300 bg-slate-50/90 text-slate-500 hover:border-blue-400 hover:bg-blue-50/40 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-400 dark:hover:border-blue-500 dark:hover:bg-blue-950/30';
 
     if (!isReview) {
       if (isDragTarget) {
-        slotStyle =
-          'border-solid border-blue-600 bg-blue-100/70 text-blue-800 ring-2 ring-blue-500/40 dark:border-blue-400 dark:bg-blue-950/70 dark:text-blue-200';
+        slotStyle = isTsa
+          ? 'border-solid border-teal-600 bg-teal-100/70 text-teal-900 ring-2 ring-teal-500/40 dark:border-teal-400 dark:bg-teal-950/70 dark:text-teal-200'
+          : 'border-solid border-blue-600 bg-blue-100/70 text-blue-800 ring-2 ring-blue-500/40 dark:border-blue-400 dark:bg-blue-950/70 dark:text-blue-200';
       } else if (placedChip) {
-        slotStyle =
-          'border-solid border-blue-500 bg-blue-50/80 text-slate-900 hover:border-blue-600 dark:border-blue-500/80 dark:bg-blue-950/50 dark:text-white';
+        slotStyle = isTsa
+          ? 'border-solid border-teal-600 bg-teal-50/80 text-slate-900 hover:border-teal-700 dark:border-teal-500/80 dark:bg-teal-950/50 dark:text-white'
+          : 'border-solid border-blue-500 bg-blue-50/80 text-slate-900 hover:border-blue-600 dark:border-blue-500/80 dark:bg-blue-950/50 dark:text-white';
       } else if (isAwaitingPlacement) {
-        slotStyle =
-          'border-dashed border-blue-500 bg-blue-50/50 text-blue-700 ring-1 ring-blue-400/50 dark:border-blue-400 dark:bg-blue-950/35 dark:text-blue-300';
+        slotStyle = isTsa
+          ? 'border-dashed border-teal-600 bg-teal-50/55 text-teal-800 ring-1 ring-teal-500/40 dark:border-teal-400 dark:bg-teal-950/35 dark:text-teal-300'
+          : 'border-dashed border-blue-500 bg-blue-50/50 text-blue-700 ring-1 ring-blue-400/50 dark:border-blue-400 dark:bg-blue-950/35 dark:text-blue-300';
       }
     } else if (slotResult) {
       if (slotResult.isCorrect) {
@@ -333,7 +338,13 @@ export function DragDropCard({
 
           {/* Click-to-place active helper */}
           {activeSelectedChip ? (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200">
+            <div
+              className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${
+                isTsa
+                  ? 'border-teal-200 bg-teal-50 text-teal-900 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-200'
+                  : 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200'
+              }`}
+            >
               <span className="flex items-center gap-1.5">
                 <MousePointerClick
                   className="h-4 w-4 shrink-0"
@@ -344,7 +355,7 @@ export function DragDropCard({
               <button
                 type="button"
                 onClick={() => setSelectedChipId(null)}
-                className="cursor-pointer rounded px-2 py-0.5 font-semibold text-blue-700 underline hover:text-blue-900 dark:text-blue-300"
+                className="cursor-pointer rounded px-2 py-0.5 font-semibold underline hover:opacity-80"
               >
                 Bỏ chọn
               </button>
@@ -368,14 +379,18 @@ export function DragDropCard({
                   onDragStart={(e) => handleDragStart(e, chip.id)}
                   onDragEnd={handleDragEnd}
                   onClick={() => handleChipClick(chip.id)}
-                  className={`inline-flex min-h-11 cursor-grab items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium shadow-2xs transition-all active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 dark:focus-visible:ring-blue-400 dark:focus-visible:ring-offset-slate-900 ${
+                  className={`inline-flex min-h-11 cursor-grab items-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-medium shadow-2xs transition-all active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
                     isSelected
-                      ? 'border-blue-600 bg-blue-600 text-white ring-2 ring-blue-500/35 dark:border-blue-400 dark:bg-blue-500'
-                      : 'border-slate-300 bg-white text-slate-900 hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-blue-500 dark:hover:bg-blue-950/40'
+                      ? isTsa
+                        ? 'border-teal-700 bg-teal-700 text-white ring-2 ring-teal-500/35 focus-visible:ring-teal-600 dark:border-teal-400 dark:bg-teal-600'
+                        : 'border-blue-600 bg-blue-600 text-white ring-2 ring-blue-500/35 focus-visible:ring-blue-600 dark:border-blue-400 dark:bg-blue-500'
+                      : isTsa
+                        ? 'border-slate-300 bg-white text-slate-900 hover:border-teal-500 hover:bg-teal-50/50 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-teal-500 dark:hover:bg-teal-950/40'
+                        : 'border-slate-300 bg-white text-slate-900 hover:border-blue-500 hover:bg-blue-50/50 focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-blue-500 dark:hover:bg-blue-950/40'
                   }`}
                 >
                   <GripVertical
-                    className={`h-4 w-4 shrink-0 ${isSelected ? 'text-blue-100' : 'text-slate-400'}`}
+                    className={`h-4 w-4 shrink-0 ${isSelected ? 'text-white/80' : 'text-slate-400'}`}
                     aria-hidden="true"
                   />
                   <MathText content={chip.label} />
@@ -392,7 +407,7 @@ export function DragDropCard({
           {question.slots.map((slot, index) => (
             <li
               key={slot.id}
-              className="flex items-start gap-3 rounded-xl border border-slate-200/90 bg-slate-50/50 px-3.5 py-3 text-sm leading-loose text-slate-800 sm:text-[15px] dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-100"
+              className="exam-option-text flex items-start gap-3 rounded-xl border border-slate-200/90 bg-slate-50/50 px-3.5 py-3 leading-loose text-slate-800 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-100"
             >
               <span className="mt-1.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-200/80 font-mono text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                 {index + 1}
@@ -407,7 +422,7 @@ export function DragDropCard({
         </ol>
       ) : (
         <div className="space-y-3">
-          <div className="hidden grid-cols-[1fr_28px_1fr] gap-3 px-1 text-xs font-semibold tracking-wide text-slate-500 uppercase sm:grid dark:text-slate-400">
+          <div className="hidden grid-cols-[1fr_28px_1fr] gap-3 px-1 text-xs font-semibold text-slate-600 sm:grid dark:text-slate-400">
             <span>{question.leftColumnTitle ?? 'Biểu thức / Nội dung'}</span>
             <span />
             <span>{question.rightColumnTitle ?? 'Thẻ tương ứng'}</span>
@@ -417,7 +432,7 @@ export function DragDropCard({
               key={slot.id}
               className="grid grid-cols-1 items-center gap-2.5 rounded-xl border border-slate-200/90 bg-slate-50/50 p-3 sm:grid-cols-[1fr_28px_1fr] dark:border-slate-800 dark:bg-slate-950/40"
             >
-              <div className="flex min-h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              <div className="exam-option-text flex min-h-11 items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 font-mono text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   {index + 1}
                 </span>

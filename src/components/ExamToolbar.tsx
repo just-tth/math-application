@@ -98,14 +98,17 @@ export function ExamToolbar({
     <div
       role="toolbar"
       aria-label="Thanh công cụ phòng thi"
-      className="rounded-2xl border border-slate-200 bg-white/95 p-2.5 shadow-xs backdrop-blur-md lg:sticky lg:top-[72px] lg:z-20 dark:border-slate-800 dark:bg-slate-900/95"
+      className="rounded-2xl border border-slate-200 bg-white/95 p-2 shadow-xs backdrop-blur-md lg:sticky lg:top-[72px] lg:z-20 dark:border-slate-800 dark:bg-slate-900/95"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 lg:flex-nowrap lg:gap-2">
         {/* Group 1: Highlighter Colors + Eraser */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-0.5 hidden items-center gap-1 text-xs font-semibold text-slate-500 sm:inline-flex dark:text-slate-400">
-            <Highlighter className="h-3.5 w-3.5" aria-hidden="true" />
-            Bút nhớ:
+        <div className="flex flex-wrap items-center gap-1 lg:flex-nowrap lg:gap-1.5">
+          <span
+            title="Bút bôi vàng"
+            className="hidden items-center gap-1 text-xs font-semibold text-slate-500 sm:inline-flex lg:hidden xl:inline-flex dark:text-slate-400"
+          >
+            <Highlighter className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="sr-only">Bút nhớ</span>
           </span>
 
           {HIGHLIGHT_COLORS.map((item) => {
@@ -122,7 +125,7 @@ export function ExamToolbar({
                     : item.label
                 }
                 onClick={() => handleToggleTool(item.color)}
-                className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-w-0 ${
+                className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 xl:min-w-0 xl:px-2.5 ${
                   isActive
                     ? item.activeClass
                     : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -132,7 +135,7 @@ export function ExamToolbar({
                   className={`h-3.5 w-3.5 shrink-0 rounded-full border ${item.swatchClass}`}
                   aria-hidden="true"
                 />
-                <span className="hidden md:inline">
+                <span className="hidden xl:inline">
                   {item.color === 'yellow'
                     ? 'Vàng'
                     : item.color === 'green'
@@ -149,14 +152,14 @@ export function ExamToolbar({
             aria-label="Tẩy bôi vàng"
             title="Tẩy — bấm vào đoạn đã bôi vàng để xóa"
             onClick={() => handleToggleTool('eraser')}
-            className={`inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 sm:min-w-0 ${
+            className={`inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 xl:min-w-0 xl:px-2.5 ${
               activeHighlightTool === 'eraser'
                 ? 'border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-400/40 dark:bg-rose-950/60 dark:text-rose-300'
                 : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800'
             }`}
           >
             <Eraser className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="hidden md:inline">Tẩy</span>
+            <span className="hidden xl:inline">Tẩy</span>
           </button>
 
           {totalHighlightCount > 0 && (
@@ -165,7 +168,7 @@ export function ExamToolbar({
               onClick={onClearAllHighlights}
               aria-label={`Xóa tất cả ${totalHighlightCount} đoạn bôi vàng`}
               title="Xóa tất cả bôi vàng"
-              className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-rose-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
             >
               <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="font-mono text-[11px]">
@@ -176,18 +179,18 @@ export function ExamToolbar({
         </div>
 
         {/* Group 2: View Mode + Font Scale + Scratchpad */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 lg:flex-nowrap">
           {/* View Mode */}
           <div
             role="group"
             aria-label="Chế độ hiển thị câu hỏi"
-            className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-950"
+            className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-950"
           >
             <button
               type="button"
               aria-pressed={viewMode === 'list'}
               onClick={() => onChangeViewMode('list')}
-              className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 viewMode === 'list'
                   ? activePillClass
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -200,7 +203,7 @@ export function ExamToolbar({
               type="button"
               aria-pressed={viewMode === 'single'}
               onClick={() => onChangeViewMode('single')}
-              className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                 viewMode === 'single'
                   ? activePillClass
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -215,7 +218,7 @@ export function ExamToolbar({
           <div
             role="group"
             aria-label="Chỉnh cỡ chữ đề bài"
-            className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-950"
+            className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-800 dark:bg-slate-950"
           >
             {FONT_SCALE_OPTIONS.map((opt) => {
               const active = fontScale === opt.scale;
@@ -227,7 +230,7 @@ export function ExamToolbar({
                   aria-label={opt.ariaLabel}
                   title={opt.ariaLabel}
                   onClick={() => onChangeFontScale(opt.scale)}
-                  className={`inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg px-2 font-mono text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                  className={`inline-flex min-h-10 min-w-9 cursor-pointer items-center justify-center rounded-lg px-1.5 font-mono text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
                     active
                       ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200 dark:bg-slate-800 dark:text-white dark:ring-slate-700'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -244,7 +247,7 @@ export function ExamToolbar({
             type="button"
             aria-pressed={isScratchpadOpen}
             onClick={onToggleScratchpad}
-            className={`relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+            className={`relative inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
               isScratchpadOpen
                 ? isTsa
                   ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-500 dark:bg-teal-950/60 dark:text-teal-200'
