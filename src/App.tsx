@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { EXAMS_BY_TYPE, SAMPLE_FILES_BY_TYPE } from './data/exams';
+import { ALL_BANK_EXAMS, EXAMS_BY_TYPE, SAMPLE_FILES_BY_TYPE } from './data/exams';
 import type {
   EliminatedOptionsMap,
   Exam,
@@ -49,6 +49,8 @@ import { ExamToolbar } from './components/ExamToolbar';
 import { ScratchpadPanel } from './components/ScratchpadPanel';
 import { ConfirmLeaveModal, SubmitModal } from './components/SubmitModal';
 import { ResultSummary } from './components/ResultSummary';
+import { CommandPalette } from './components/CommandPalette';
+import { ToastStack, type ToastItem } from './components/ToastStack';
 import type { HighlightTool } from './components/MathText';
 import { McqCard } from './components/questions/McqCard';
 import { MultiSelectCard } from './components/questions/MultiSelectCard';
@@ -167,9 +169,40 @@ export default function App() {
 
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState<boolean>(false);
   const [isLeaveModalOpen, setIsLeaveModalOpen] = useState<boolean>(false);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] =
+    useState<boolean>(false);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastSeqRef = useRef<number>(1);
   const [gradingResult, setGradingResult] = useState<GradingResult | null>(
     null,
   );
+
+  const pushToast = useCallback(
+    (message: string, tone: ToastItem['tone'] = 'info') => {
+      const id = `toast-${toastSeqRef.current++}`;
+      setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, 3600);
+    },
+    [],
+  );
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  // Global Ctrl+K / Cmd+K Command Palette shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Browser Back / Forward History API synchronization
   useEffect(() => {
@@ -274,11 +307,17 @@ export default function App() {
       if (result.detectedType) {
         setUploadExamType(result.detectedType);
         setDetectionResult(result);
+        pushToast(
+          result.detectedType === 'tsa'
+            ? 'Tự động nhận diện đề TSA HUST (40 câu · 60 phút)'
+            : 'Tự động nhận diện đề THPT Toán 2025 (22 câu · 90 phút)',
+          'accent',
+        );
       } else {
         setDetectionResult(null);
       }
     },
-    [],
+    [pushToast],
   );
 
   const handleSelectExamFile = useCallback(
@@ -340,11 +379,15 @@ export default function App() {
             completedAt: new Date().toISOString(),
           }),
         );
+        pushToast(
+          `Đã lưu điểm ${result.totalEarned.toFixed(2)}/${result.totalMax.toFixed(2)} vào lịch sử Kho Đề`,
+          'success',
+        );
       }
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [activeExam, answers, examOrigin, secondsLeft],
+    [activeExam, answers, examOrigin, pushToast, secondsLeft],
   );
 
   // Live countdown timer during exam (locked duration, no pause)
@@ -442,7 +485,8 @@ export default function App() {
   const handleClearPracticeHistory = useCallback(() => {
     clearPracticeHistory();
     setPracticeHistory({});
-  }, []);
+    pushToast('Đã xóa lịch sử luyện thi trên trình duyệt.', 'info');
+  }, [pushToast]);
 
   // Option strikethrough helper
   const clearOptionElimination = useCallback(
@@ -976,6 +1020,7 @@ export default function App() {
         answerKeyFile={answerKeyFile}
         onSwitchWorkspace={handleSwitchWorkspace}
         onRequestBackToOrigin={handleRequestBackToOrigin}
+        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
       />
 
       {screen === 'upload' ? (
@@ -1290,6 +1335,31 @@ export default function App() {
         onClose={() => setIsLeaveModalOpen(false)}
         onConfirmLeave={handleConfirmLeave}
       />
+
+      <CommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        theme={theme}
+        screen={screen}
+        activeExam={activeExam}
+        allBankExams={ALL_BANK_EXAMS}
+        onSwitchWorkspace={(target, track) => {
+          if (target === 'practice') {
+            handleOpenPracticeHub(track);
+          } else {
+            handleOpenUploadWeb();
+          }
+        }}
+        onLaunchBankExam={handleStartPracticeExam}
+        onJumpToQuestion={(num) => {
+          const found = activeExam.questions.find((q) => q.number === num);
+          if (found) handleJumpToQuestion(found);
+        }}
+        onToggleTheme={handleToggleTheme}
+        onToggleScratchpad={() => setIsScratchpadOpen((prev) => !prev)}
+      />
+
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       {/* Subtle Swiss Academic Footer on Portal Screens */}
       {(screen === 'upload' || screen === 'practice') && (

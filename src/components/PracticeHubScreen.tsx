@@ -4,9 +4,12 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Cpu,
   FileText,
+  FolderOpen,
   GraduationCap,
   History,
   Image as ImageIcon,
@@ -20,10 +23,16 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ALL_BANK_EXAMS, EXAM_BANKS_BY_TYPE } from '../data/exams';
+import {
+  ALL_BANK_EXAMS,
+  CATALOGS_BY_TYPE,
+  EXAM_BANKS_BY_TYPE,
+  getBankExamById,
+} from '../data/exams';
 import type { Exam, ExamType, PracticeHistoryMap } from '../types/exam';
 import { computePracticeStats } from '../utils/practiceStorage';
 import { formatClock } from './ExamSidebar';
+import { RadialProgress } from './RadialProgress';
 
 type PracticeStatusFilter = 'all' | 'todo' | 'done';
 
@@ -117,8 +126,10 @@ export function PracticeHubScreen({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<PracticeStatusFilter>('all');
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [showFullCatalog, setShowFullCatalog] = useState(false);
 
   const isTsa = activeTrack === 'tsa';
+  const activeCatalog = CATALOGS_BY_TYPE[activeTrack];
   const stats = useMemo(
     () => computePracticeStats(history, ALL_BANK_EXAMS),
     [history],
@@ -175,7 +186,9 @@ export function PracticeHubScreen({
             }`}
           >
             <Library className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Kho đề project Dạy Thêm · bo-de-toan-thpt-tsa
+            Kho đề <span className="font-mono">kho-de/</span> · Đồng bộ từ Dạy
+            Thêm ({activeCatalog.readySets}/{activeCatalog.totalSets} đề sẵn
+            sàng)
           </span>
 
           <button
@@ -215,24 +228,34 @@ export function PracticeHubScreen({
         aria-label="Thống kê luyện thi cá nhân"
         className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4"
       >
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <span>Đề đã hoàn thành</span>
-            <CheckCircle2
-              className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
-              aria-hidden="true"
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <span>Đề đã hoàn thành</span>
+            </div>
+            <p className="mt-2 font-mono text-2xl font-bold text-slate-900 dark:text-white">
+              {totalCompleted}
+              <span className="text-base font-semibold text-slate-400">
+                /{totalBankCount}
+              </span>
+            </p>
+            <p className="mt-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              THPT {stats.completedThptCount}/{stats.totalThptCount} · TSA{' '}
+              {stats.completedTsaCount}/{stats.totalTsaCount}
+            </p>
+          </div>
+          <div className="hidden sm:block">
+            <RadialProgress
+              percent={
+                totalBankCount > 0
+                  ? Math.round((totalCompleted / totalBankCount) * 100)
+                  : 0
+              }
+              size={64}
+              strokeWidth={6}
+              tone={isTsa ? 'teal' : 'blue'}
             />
           </div>
-          <p className="mt-2 font-mono text-2xl font-bold text-slate-900 dark:text-white">
-            {totalCompleted}
-            <span className="text-base font-semibold text-slate-400">
-              /{totalBankCount}
-            </span>
-          </p>
-          <p className="mt-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-            THPT {stats.completedThptCount}/{stats.totalThptCount} · TSA{' '}
-            {stats.completedTsaCount}/{stats.totalTsaCount}
-          </p>
         </div>
 
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -707,6 +730,111 @@ export function PracticeHubScreen({
                 </article>
               );
             })}
+          </div>
+        )}
+      </section>
+
+      {/* Expandable Full 50-Exam Kho De Catalog from Day Them */}
+      <section
+        aria-label="Danh mục kho đề đầy đủ từ Dạy Thêm"
+        className="mt-7 rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
+      >
+        <button
+          type="button"
+          onClick={() => setShowFullCatalog((prev) => !prev)}
+          aria-expanded={showFullCatalog}
+          className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:hover:bg-slate-800/40"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                isTsa
+                  ? 'bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-400'
+                  : 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-400'
+              }`}
+            >
+              <FolderOpen className="h-4.5 w-4.5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                Danh mục đầy đủ Kho Đề{' '}
+                <span className="font-mono">
+                  {isTsa ? 'kho-de/toan-tsa-hust' : 'kho-de/toan-thpt'}
+                </span>
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Đã số hóa tương tác{' '}
+                <strong className="font-mono text-slate-700 dark:text-slate-200">
+                  {activeCatalog.readySets}/{activeCatalog.totalSets} đề
+                </strong>{' '}
+                từ <span className="font-mono">{activeCatalog.source}</span> ·
+                45 đề tiếp theo sẽ nạp dần theo lịch tự động hằng đêm
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            {showFullCatalog ? 'Thu gọn' : 'Xem 50 đề'}
+            {showFullCatalog ? (
+              <ChevronUp className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            )}
+          </span>
+        </button>
+
+        {showFullCatalog && (
+          <div className="border-t border-slate-100 p-4 dark:border-slate-800">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+              {activeCatalog.items.map((item) => {
+                const readyExam =
+                  item.status === 'ready' ? getBankExamById(item.id) : undefined;
+                if (readyExam) {
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onStartExam(readyExam)}
+                      className={`flex cursor-pointer flex-col items-start rounded-xl border p-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 ${
+                        isTsa
+                          ? 'border-teal-200 bg-teal-50/50 hover:border-teal-400 hover:bg-teal-50 focus-visible:ring-teal-600 dark:border-teal-900/70 dark:bg-teal-950/30 dark:hover:border-teal-700'
+                          : 'border-blue-200 bg-blue-50/50 hover:border-blue-400 hover:bg-blue-50 focus-visible:ring-blue-600 dark:border-blue-900/70 dark:bg-blue-950/30 dark:hover:border-blue-700'
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-1">
+                        <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
+                          Đề {String(item.setNumber).padStart(2, '0')}
+                        </span>
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                          Sẵn sàng
+                        </span>
+                      </div>
+                      <span className="mt-1 truncate font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                        {item.code}
+                      </span>
+                    </button>
+                  );
+                }
+
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-col rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-2.5 text-left opacity-75 dark:border-slate-800 dark:bg-slate-950/40"
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-400">
+                        Đề {String(item.setNumber).padStart(2, '0')}
+                      </span>
+                      <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                        Chờ nạp
+                      </span>
+                    </div>
+                    <span className="mt-1 truncate font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                      {item.sourcePdfName}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </section>

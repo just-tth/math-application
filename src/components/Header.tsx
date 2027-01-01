@@ -5,6 +5,7 @@ import {
   Library,
   Lock,
   Moon,
+  Search,
   Sigma,
   Sun,
   Upload,
@@ -24,6 +25,7 @@ interface HeaderProps {
   answerKeyFile: UploadedFileInfo | null;
   onSwitchWorkspace: (target: 'upload' | 'practice') => void;
   onRequestBackToOrigin: () => void;
+  onOpenCommandPalette?: () => void;
 }
 
 export function Header({
@@ -39,6 +41,7 @@ export function Header({
   answerKeyFile,
   onSwitchWorkspace,
   onRequestBackToOrigin,
+  onOpenCommandPalette,
 }: HeaderProps) {
   const isInExamOrReview = screen === 'exam' || screen === 'review';
   const isTsa = examType === 'tsa';
@@ -207,6 +210,21 @@ export function Header({
 
         {/* Right: Actions */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              aria-label="Mở tìm kiếm nhanh (Ctrl+K)"
+              title="Tìm nhanh bộ đề, câu hỏi & lệnh (Ctrl+K)"
+              className="hidden min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/90 px-3 text-xs font-medium text-slate-500 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 md:inline-flex dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-100"
+            >
+              <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline">Tìm nhanh</span>
+              <kbd className="rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                Ctrl K
+              </kbd>
+            </button>
+          )}
           {isInExamOrReview && (
             <button
               type="button"

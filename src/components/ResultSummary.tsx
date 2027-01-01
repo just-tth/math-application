@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ExamType, GradingResult } from '../types/exam';
 import { formatClock } from './ExamSidebar';
+import { RadialProgress } from './RadialProgress';
 
 interface ResultSummaryProps {
   examType: ExamType;
@@ -75,8 +76,29 @@ export function ResultSummary({
     >
       {/* Top Hero */}
       <div className="flex flex-col gap-5 border-b border-slate-100 pb-6 md:flex-row md:items-center md:justify-between dark:border-slate-800">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-start gap-4 sm:items-center sm:gap-5">
+          <div className="hidden sm:block">
+            <RadialProgress
+              percent={accuracyPercent}
+              size={92}
+              strokeWidth={8}
+              tone={
+                accuracyPercent >= 85
+                  ? 'emerald'
+                  : accuracyPercent >= 70
+                    ? isTsa
+                      ? 'teal'
+                      : 'blue'
+                    : accuracyPercent >= 50
+                      ? 'amber'
+                      : 'rose'
+              }
+              label={`${accuracyPercent}%`}
+              sublabel="Độ chính xác"
+            />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                 isTsa
@@ -121,6 +143,7 @@ export function ResultSummary({
               ? 'Quy chế TSA (HUST): Đúng toàn bộ các ý trong câu mới được tính điểm.'
               : 'Quy chế THPT 2025 (Bộ GD&ĐT): Phần II chấm bậc thang 0,10 → 0,25 → 0,50 → 1,00đ.'}
           </p>
+          </div>
         </div>
 
         {/* Metrics Summary */}
