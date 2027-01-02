@@ -88,7 +88,7 @@ export function CommandPalette({
         id: 'nav-practice-thpt',
         group: 'Điều hướng',
         title: 'Phòng Luyện Thi · Kho đề Toán THPT',
-        subtitle: '22 câu · 90 phút cố định · Thang 10đ',
+        subtitle: 'Kho đề Toán THPT Quốc gia',
         keywords: 'phong luyen thi kho de thpt bo gd',
         icon: <GraduationCap className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />,
         onSelect: () => onSwitchWorkspace('practice', 'thpt'),
@@ -97,7 +97,7 @@ export function CommandPalette({
         id: 'nav-practice-tsa',
         group: 'Điều hướng',
         title: 'Phòng Luyện Thi · Kho đề Toán TSA HUST',
-        subtitle: '40 câu · 60 phút cố định · Thang 40đ',
+        subtitle: 'Kho đề Tư duy Toán học ĐHBK Hà Nội',
         keywords: 'phong luyen thi kho de tsa hust bach khoa',
         icon: <Cpu className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />,
         onSelect: () => onSwitchWorkspace('practice', 'tsa'),
@@ -133,7 +133,7 @@ export function CommandPalette({
         id: `exam-${exam.meta.id}`,
         group: isTsa ? 'Kho đề Toán TSA' : 'Kho đề Toán THPT',
         title: exam.meta.title,
-        subtitle: `${exam.meta.sessionLabel ?? exam.meta.organization} · Mã ${exam.meta.code ?? exam.meta.id} · ${exam.questions.length} câu`,
+        subtitle: `${exam.meta.sessionLabel ?? exam.meta.organization} · Mã ${exam.meta.code ?? exam.meta.id}`,
         keywords: `${exam.meta.title} ${exam.meta.code ?? ''} ${exam.meta.sessionLabel ?? ''} ${exam.meta.examType} de ${exam.meta.setNumber ?? ''}`,
         icon: isTsa ? (
           <Library className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />

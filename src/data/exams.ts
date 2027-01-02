@@ -6,6 +6,9 @@ import {
   THPT_EXAM_03,
   THPT_EXAM_04,
   THPT_EXAM_05,
+  THPT_EXAM_06,
+  THPT_EXAM_07,
+  THPT_EXAM_08,
   THPT_EXAM_BANK,
   type CatalogItem,
   type ExamCatalog,
@@ -17,6 +20,9 @@ import {
   TSA_EXAM_03,
   TSA_EXAM_04,
   TSA_EXAM_05,
+  TSA_EXAM_06,
+  TSA_EXAM_07,
+  TSA_EXAM_08,
   TSA_EXAM_BANK,
 } from '../../kho-de/toan-tsa-hust';
 
@@ -29,6 +35,9 @@ export {
   THPT_EXAM_03,
   THPT_EXAM_04,
   THPT_EXAM_05,
+  THPT_EXAM_06,
+  THPT_EXAM_07,
+  THPT_EXAM_08,
   THPT_EXAM_BANK,
   TSA_CATALOG,
   TSA_EXAM_01,
@@ -36,6 +45,9 @@ export {
   TSA_EXAM_03,
   TSA_EXAM_04,
   TSA_EXAM_05,
+  TSA_EXAM_06,
+  TSA_EXAM_07,
+  TSA_EXAM_08,
   TSA_EXAM_BANK,
 };
 

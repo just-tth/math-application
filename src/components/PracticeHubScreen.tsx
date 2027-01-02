@@ -12,13 +12,9 @@ import {
   FolderOpen,
   GraduationCap,
   History,
-  Image as ImageIcon,
   Library,
-  Lock,
   RotateCcw,
   Search,
-  ShieldCheck,
-  Sparkles,
   Trash2,
   Upload,
   X,
@@ -43,76 +39,6 @@ interface PracticeHubScreenProps {
   onStartExam: (exam: Exam) => void;
   onClearHistory: () => void;
   onSwitchToUpload: () => void;
-}
-
-interface FormatSummaryChip {
-  key: string;
-  label: string;
-  highlight?: boolean;
-}
-
-function getExamFormatChips(exam: Exam): FormatSummaryChip[] {
-  let mcq = 0;
-  let multiSelect = 0;
-  let trueFalse = 0;
-  let shortAnswer = 0;
-  let multiBlankCount = 0;
-  let dragDrop = 0;
-
-  for (const q of exam.questions) {
-    switch (q.type) {
-      case 'mcq':
-        mcq += 1;
-        break;
-      case 'multi_select':
-        multiSelect += 1;
-        break;
-      case 'true_false':
-        trueFalse += 1;
-        break;
-      case 'short_answer':
-        shortAnswer += 1;
-        if (q.blanks && q.blanks.length > 0) {
-          multiBlankCount += 1;
-        }
-        break;
-      case 'drag_drop':
-        dragDrop += 1;
-        break;
-    }
-  }
-
-  const chips: FormatSummaryChip[] = [];
-  if (mcq > 0) chips.push({ key: 'mcq', label: `${mcq} ABCD` });
-  if (multiSelect > 0) {
-    chips.push({
-      key: 'multi_select',
-      label: `${multiSelect} Chọn nhiều đáp án`,
-      highlight: true,
-    });
-  }
-  if (trueFalse > 0) {
-    chips.push({
-      key: 'true_false',
-      label:
-        exam.meta.examType === 'tsa'
-          ? `${trueFalse} Đúng/Sai (2–4 ý)`
-          : `${trueFalse} Đúng/Sai (4 ý)`,
-    });
-  }
-  if (shortAnswer > 0) {
-    chips.push({
-      key: 'short_answer',
-      label:
-        multiBlankCount > 0
-          ? `${shortAnswer} Trả lời ngắn (${multiBlankCount} câu 2 ô)`
-          : `${shortAnswer} Trả lời ngắn`,
-    });
-  }
-  if (dragDrop > 0) {
-    chips.push({ key: 'drag_drop', label: `${dragDrop} Kéo thả` });
-  }
-  return chips;
 }
 
 export function PracticeHubScreen({
@@ -206,19 +132,7 @@ export function PracticeHubScreen({
             Phòng Luyện Thi Toán THPT 2025 &amp; TSA
           </h1>
           <p className="mt-2.5 text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
-            Kho đề chuẩn hóa trực tiếp từ bộ đề thật{' '}
-            <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
-              bo-de-toan-thpt-tsa
-            </span>
-            : đầy đủ hình vẽ SVG, bảng biến thiên, đề thi{' '}
-            <strong className="font-semibold text-blue-700 dark:text-blue-400">
-              THPT 22 câu / 90 phút
-            </strong>{' '}
-            và{' '}
-            <strong className="font-semibold text-teal-700 dark:text-teal-400">
-              TSA HUST 40 câu / 60 phút
-            </strong>{' '}
-            cùng bộ công cụ phòng thi và lưu lịch sử điểm cá nhân.
+            Chọn bộ đề bên dưới để vào phòng thi ngay và lưu lịch sử điểm cá nhân.
           </p>
         </div>
       </section>
@@ -292,7 +206,7 @@ export function PracticeHubScreen({
             </span>
           </p>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-            Quy chuẩn 40 câu · All-or-Nothing
+            Tính theo điểm cao nhất mỗi đề
           </p>
         </div>
 
@@ -384,8 +298,7 @@ export function PracticeHubScreen({
                   THPT Quốc gia — Toán 2025
                 </p>
                 <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                  {EXAM_BANKS_BY_TYPE.thpt.length} đề thật · 22 câu · 90 phút ·
-                  10,00đ
+                  {EXAM_BANKS_BY_TYPE.thpt.length} đề sẵn sàng
                 </p>
               </div>
             </div>
@@ -420,8 +333,7 @@ export function PracticeHubScreen({
                   TSA — Tư duy Toán học (HUST)
                 </p>
                 <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                  {EXAM_BANKS_BY_TYPE.tsa.length} đề thật · 40 câu · 60 phút ·
-                  40,00đ
+                  {EXAM_BANKS_BY_TYPE.tsa.length} đề sẵn sàng
                 </p>
               </div>
             </div>
@@ -429,44 +341,6 @@ export function PracticeHubScreen({
               ĐHBK HN
             </span>
           </button>
-        </div>
-
-        {/* Track Official Rule Banner */}
-        <div
-          className={`mt-4 flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs leading-relaxed sm:text-sm ${
-            isTsa
-              ? 'border-teal-200/90 bg-teal-50/60 text-teal-950 dark:border-teal-900/70 dark:bg-teal-950/30 dark:text-teal-200'
-              : 'border-blue-200/90 bg-blue-50/60 text-blue-950 dark:border-blue-900/70 dark:bg-blue-950/30 dark:text-blue-200'
-          }`}
-        >
-          <ShieldCheck
-            className={`mt-0.5 h-4 w-4 shrink-0 ${
-              isTsa
-                ? 'text-teal-700 dark:text-teal-400'
-                : 'text-blue-700 dark:text-blue-400'
-            }`}
-            aria-hidden="true"
-          />
-          {!isTsa ? (
-            <p>
-              <strong className="font-semibold">
-                Quy chế THPT 2025 (Bộ GD&amp;ĐT):
-              </strong>{' '}
-              22 câu · <strong>90 phút cố định</strong> · 3 Phần (12 câu ABCD
-              × 0,25đ · 4 câu Đúng/Sai 4 ý chấm bậc thang 0,1→0,25→0,5→1,0đ · 6
-              câu Trả lời ngắn × 0,50đ) · Thang <strong>10,00 điểm</strong>.
-            </p>
-          ) : (
-            <p>
-              <strong className="font-semibold">
-                Quy chế TSA (ĐHBK Hà Nội):
-              </strong>{' '}
-              40 câu liên tục · <strong>60 phút cố định</strong> · 1,00đ/câu ·
-              Thang <strong>40,00 điểm</strong> · Đủ các dạng thi máy (ABCD,
-              Chọn nhiều đáp án, Đúng/Sai 2–4 ý, Điền đáp số 1–2 ô, Kéo thả ô
-              trống) · Chấm <strong>All-or-Nothing</strong>.
-            </p>
-          )}
         </div>
       </section>
 
@@ -561,8 +435,6 @@ export function PracticeHubScreen({
             {filteredExams.map((exam) => {
               const entry = history[exam.meta.id];
               const isCompleted = Boolean(entry && entry.attempts > 0);
-              const formatChips = getExamFormatChips(exam);
-              const visualCount = exam.questions.filter((q) => q.visual).length;
               const setStr = String(exam.meta.setNumber ?? 1).padStart(2, '0');
 
               return (
@@ -626,51 +498,6 @@ export function PracticeHubScreen({
                         </span>
                       )}
                     </div>
-
-                    {/* Core Specs Strip */}
-                    <div className="mt-3.5 flex flex-wrap gap-1.5">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-mono text-[11px] font-semibold ${
-                          isTsa
-                            ? 'bg-teal-50/80 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                            : 'bg-blue-50/80 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                        }`}
-                      >
-                        <Lock className="h-3 w-3" aria-hidden="true" />
-                        {exam.meta.durationMinutes} phút
-                      </span>
-                      <span className="rounded-lg bg-slate-100 px-2 py-1 font-mono text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        {exam.questions.length} câu · {exam.meta.totalPoints}đ
-                      </span>
-                      {visualCount > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-mono text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                          <ImageIcon className="h-3 w-3" aria-hidden="true" />
-                          {visualCount} hình/bảng
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Auto-computed Format Breakdown Pills */}
-                    <div className="mt-3 flex flex-wrap gap-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
-                      {formatChips.map((chip) => (
-                        <span
-                          key={chip.key}
-                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                            chip.highlight
-                              ? 'bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/25 dark:bg-emerald-950/60 dark:text-emerald-300'
-                              : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200/80 dark:bg-slate-950/60 dark:text-slate-300 dark:ring-slate-800'
-                          }`}
-                        >
-                          {chip.highlight && (
-                            <Sparkles
-                              className="h-3 w-3 shrink-0"
-                              aria-hidden="true"
-                            />
-                          )}
-                          {chip.label}
-                        </span>
-                      ))}
-                    </div>
                   </div>
 
                   {/* Personal History + Launch CTA */}
@@ -717,11 +544,11 @@ export function PracticeHubScreen({
                       {isCompleted ? (
                         <>
                           <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                          Luyện lại ({exam.meta.durationMinutes} phút)
+                          Luyện lại
                         </>
                       ) : (
                         <>
-                          Vào phòng thi {exam.meta.durationMinutes} phút
+                          Vào phòng thi
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
                         </>
                       )}
@@ -763,17 +590,16 @@ export function PracticeHubScreen({
                 </span>
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Đã số hóa tương tác{' '}
+                Đã số hóa{' '}
                 <strong className="font-mono text-slate-700 dark:text-slate-200">
                   {activeCatalog.readySets}/{activeCatalog.totalSets} đề
                 </strong>{' '}
-                từ <span className="font-mono">{activeCatalog.source}</span> ·
-                45 đề tiếp theo sẽ nạp dần theo lịch tự động hằng đêm
+                từ <span className="font-mono">{activeCatalog.source}</span>
               </p>
             </div>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-            {showFullCatalog ? 'Thu gọn' : 'Xem 50 đề'}
+            {showFullCatalog ? 'Thu gọn' : `Xem ${activeCatalog.totalSets} đề`}
             {showFullCatalog ? (
               <ChevronUp className="h-4 w-4" aria-hidden="true" />
             ) : (

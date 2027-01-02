@@ -1,7 +1,7 @@
 {
   "source": "Dạy Thêm / bo-de-toan-thpt-tsa / thpt",
   "totalSets": 50,
-  "readySets": 5,
+  "readySets": 8,
   "items": [
     {
       "id": "thpt-2026-01",
@@ -91,7 +91,7 @@
       "answerPdfName": "Huong_Dan_Giai_THPT_06.pdf",
       "examSizeBytes": 239417,
       "answerSizeBytes": 295889,
-      "status": "queued"
+      "status": "ready"
     },
     {
       "id": "thpt-2026-07",
@@ -106,7 +106,7 @@
       "answerPdfName": "Huong_Dan_Giai_THPT_07.pdf",
       "examSizeBytes": 237631,
       "answerSizeBytes": 295668,
-      "status": "queued"
+      "status": "ready"
     },
     {
       "id": "thpt-2026-08",
@@ -121,7 +121,7 @@
       "answerPdfName": "Huong_Dan_Giai_THPT_08.pdf",
       "examSizeBytes": 240082,
       "answerSizeBytes": 295478,
-      "status": "queued"
+      "status": "ready"
     },
     {
       "id": "thpt-2026-09",

@@ -13,6 +13,9 @@ import {
   TSA_EXAM,
   TSA_EXAM_02,
   TSA_EXAM_04,
+  TSA_EXAM_06,
+  TSA_EXAM_07,
+  TSA_EXAM_08,
   TSA_EXAM_BANK,
   getBankExamById,
 } from '../data/exams';
@@ -137,16 +140,16 @@ function assertAllLatexValid(exam: Exam, minFormulas: number): number {
   return formulaCount;
 }
 
-describe('Exam Registry & 10-Exam Kho De Integrity (310 Real Questions + 100 Cataloged Sets)', () => {
-  it('registers all 5 THPT and 5 TSA real exams plus 50+50 Day Them catalogs', () => {
-    expect(THPT_EXAM_BANK).toHaveLength(5);
-    expect(TSA_EXAM_BANK).toHaveLength(5);
-    expect(ALL_BANK_EXAMS).toHaveLength(10);
+describe('Exam Registry & 16-Exam Kho De Integrity (496 Real Questions + 100 Cataloged Sets)', () => {
+  it('registers all 8 THPT and 8 TSA real exams plus 50+50 Day Them catalogs', () => {
+    expect(THPT_EXAM_BANK).toHaveLength(8);
+    expect(TSA_EXAM_BANK).toHaveLength(8);
+    expect(ALL_BANK_EXAMS).toHaveLength(16);
     expect(THPT_CATALOG.totalSets).toBe(50);
-    expect(THPT_CATALOG.readySets).toBe(5);
+    expect(THPT_CATALOG.readySets).toBe(8);
     expect(THPT_CATALOG.items).toHaveLength(50);
     expect(TSA_CATALOG.totalSets).toBe(50);
-    expect(TSA_CATALOG.readySets).toBe(5);
+    expect(TSA_CATALOG.readySets).toBe(8);
     expect(TSA_CATALOG.items).toHaveLength(50);
     expect(CATALOGS_BY_TYPE.thpt).toBe(THPT_CATALOG);
     expect(CATALOGS_BY_TYPE.tsa).toBe(TSA_CATALOG);
@@ -170,7 +173,7 @@ describe('Exam Registry & 10-Exam Kho De Integrity (310 Real Questions + 100 Cat
     );
   });
 
-  it('validates all 5 THPT exams: 22 questions, 90m locked, 10.00 pts, strictly 3 parts', () => {
+  it('validates all 8 THPT exams: 22 questions, 90m locked, 10.00 pts, strictly 3 parts', () => {
     const seenIds = new Set<string>();
 
     for (const exam of THPT_EXAM_BANK) {
@@ -231,10 +234,10 @@ describe('Exam Registry & 10-Exam Kho De Integrity (310 Real Questions + 100 Cat
       ]);
     }
 
-    expect(seenIds.size).toBe(110);
+    expect(seenIds.size).toBe(176);
   });
 
-  it('validates all 5 TSA exams: 40 questions × 1.00 = 40.00 pts, 60m locked, real TSA formats', () => {
+  it('validates all 8 TSA exams: 40 questions × 1.00 = 40.00 pts, 60m locked, real TSA formats', () => {
     const seenIds = new Set<string>();
 
     for (const exam of TSA_EXAM_BANK) {
@@ -309,9 +312,9 @@ describe('Exam Registry & 10-Exam Kho De Integrity (310 Real Questions + 100 Cat
       expect(perfectRes.answeredCount).toBe(40);
     }
 
-    expect(seenIds.size).toBe(200);
+    expect(seenIds.size).toBe(320);
 
-    // Specifically verify TSA_EXAM_02 Q16 & TSA_EXAM_04 Q24 multi_select (['A', 'B', 'D'])
+    // Specifically verify multi_select across TSA exams (TSA_EXAM_07 has 0 multi_select in source PDF)
     const tsa02Q16 = TSA_EXAM_02.questions.find((q) => q.number === 16);
     expect(tsa02Q16?.type).toBe('multi_select');
     if (tsa02Q16?.type === 'multi_select') {
@@ -323,9 +326,18 @@ describe('Exam Registry & 10-Exam Kho De Integrity (310 Real Questions + 100 Cat
     if (tsa04Q24?.type === 'multi_select') {
       expect(tsa04Q24.correctOptions).toEqual(['A', 'B', 'D']);
     }
+
+    for (const examWithMulti of [TSA_EXAM_02, TSA_EXAM_04, TSA_EXAM_06, TSA_EXAM_08]) {
+      expect(
+        examWithMulti.questions.filter((q) => q.type === 'multi_select').length,
+      ).toBeGreaterThanOrEqual(1);
+    }
+    expect(
+      TSA_EXAM_07.questions.filter((q) => q.type === 'multi_select'),
+    ).toHaveLength(0);
   });
 
-  it('parses every inline and display LaTeX formula cleanly across all 10 exams (310 questions) with KaTeX strict error mode', () => {
+  it('parses every inline and display LaTeX formula cleanly across all 16 exams (496 questions) with KaTeX strict error mode', () => {
     let totalFormulas = 0;
     for (const exam of THPT_EXAM_BANK) {
       totalFormulas += assertAllLatexValid(exam, 150);
@@ -333,10 +345,10 @@ describe('Exam Registry & 10-Exam Kho De Integrity (310 Real Questions + 100 Cat
     for (const exam of TSA_EXAM_BANK) {
       totalFormulas += assertAllLatexValid(exam, 300);
     }
-    expect(totalFormulas).toBeGreaterThan(2000);
+    expect(totalFormulas).toBeGreaterThan(3200);
   });
 
-  it('keeps raw SVG text labels free of LaTeX dollar delimiters across all 6 exams', () => {
+  it('keeps raw SVG text labels free of LaTeX dollar delimiters across all 16 exams', () => {
     for (const exam of ALL_BANK_EXAMS) {
       for (const q of exam.questions) {
         const v = q.visual;

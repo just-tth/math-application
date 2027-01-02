@@ -309,8 +309,8 @@ export default function App() {
         setDetectionResult(result);
         pushToast(
           result.detectedType === 'tsa'
-            ? 'Tự động nhận diện đề TSA HUST (40 câu · 60 phút)'
-            : 'Tự động nhận diện đề THPT Toán 2025 (22 câu · 90 phút)',
+            ? 'Tự động nhận diện đề TSA HUST'
+            : 'Tự động nhận diện đề THPT Toán 2025',
           'accent',
         );
       } else {
@@ -1025,7 +1025,6 @@ export default function App() {
 
       {screen === 'upload' ? (
         <UploadScreen
-          exam={EXAMS_BY_TYPE[uploadExamType]}
           examType={uploadExamType}
           examFile={examFile}
           answerKeyFile={answerKeyFile}

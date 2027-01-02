@@ -3,42 +3,31 @@ import {
   ArrowRight,
   BookOpenCheck,
   CheckCircle2,
-  CheckSquare,
-  Clock,
   Cpu,
   FileCheck2,
   FileKey2,
   FileText,
   GraduationCap,
-  GripHorizontal,
   Info,
   Library,
-  ListChecks,
-  Lock,
   Play,
   Sparkles,
-  TableProperties,
-  TextCursorInput,
   UploadCloud,
   Wand2,
   X,
 } from 'lucide-react';
-import { EXAM_TYPE_SUMMARIES } from '../data/exams';
+import { EXAM_BANKS_BY_TYPE, EXAM_TYPE_SUMMARIES } from '../data/exams';
 import type {
-  Exam,
   ExamDetectionResult,
   ExamType,
-  QuestionType,
   UploadedFileInfo,
 } from '../types/exam';
 import {
   isTextInspectableFile,
   MAX_TEXT_INSPECT_BYTES,
 } from '../utils/examDetector';
-import { QUESTION_TYPE_LABELS, QUESTION_TYPE_ORDER } from '../utils/grading';
 
 interface UploadScreenProps {
-  exam: Exam;
   examType: ExamType;
   examFile: UploadedFileInfo | null;
   answerKeyFile: UploadedFileInfo | null;
@@ -66,14 +55,6 @@ function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
-
-const QUESTION_TYPE_ICON: Record<QuestionType, typeof ListChecks> = {
-  mcq: ListChecks,
-  multi_select: CheckSquare,
-  true_false: TableProperties,
-  short_answer: TextCursorInput,
-  drag_drop: GripHorizontal,
-};
 
 interface FileDropzoneProps {
   id: string;
@@ -310,7 +291,6 @@ function FileDropzone({
 }
 
 export function UploadScreen({
-  exam,
   examType,
   examFile,
   answerKeyFile,
@@ -328,19 +308,6 @@ export function UploadScreen({
   const isTsa = examType === 'tsa';
   const thptSummary = EXAM_TYPE_SUMMARIES.thpt;
   const tsaSummary = EXAM_TYPE_SUMMARIES.tsa;
-
-  // Dynamic format cards for Step 3
-  const tsaFormatCards = QUESTION_TYPE_ORDER.map((type) => {
-    const qs = exam.questions.filter((q) => q.type === type);
-    const pts = qs.reduce((sum, q) => sum + q.points, 0);
-    return {
-      type,
-      label: QUESTION_TYPE_LABELS[type],
-      count: qs.length,
-      points: pts,
-      icon: QUESTION_TYPE_ICON[type],
-    };
-  }).filter((item) => item.count > 0);
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10">
@@ -369,11 +336,11 @@ export function UploadScreen({
           <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
             Chọn đúng định dạng kỳ thi{' '}
             <span className="font-semibold text-blue-700 dark:text-blue-400">
-              THPT Quốc gia (90 phút)
+              THPT Quốc gia
             </span>{' '}
             hoặc{' '}
             <span className="font-semibold text-teal-700 dark:text-teal-400">
-              TSA Tư duy Toán học (60 phút)
+              TSA Tư duy Toán học
             </span>
             , hoặc kéo thả trực tiếp bộ file đề thi để hệ thống tự động nhận
             diện.
@@ -397,7 +364,8 @@ export function UploadScreen({
                   Kho đề Dạy Thêm · Mới
                 </span>
                 <span className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  3 đề THPT (22 câu) + 3 đề TSA (40 câu)
+                  {EXAM_BANKS_BY_TYPE.thpt.length} đề THPT +{' '}
+                  {EXAM_BANKS_BY_TYPE.tsa.length} đề TSA
                 </span>
               </div>
               <h2 className="mt-1 text-base font-bold text-slate-900 dark:text-white">
@@ -428,18 +396,12 @@ export function UploadScreen({
       {/* STEP 1: Exam Type Selector */}
       <section aria-labelledby="step-1-heading" className="mt-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2
-              id="step-1-heading"
-              className="text-sm font-semibold tracking-wide text-slate-900 uppercase dark:text-slate-100"
-            >
-              Bước 1 · Chọn cấu trúc kỳ thi
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Hai kỳ thi có thời gian khóa cố định, dạng câu hỏi và quy chế chấm
-              điểm riêng biệt.
-            </p>
-          </div>
+          <h2
+            id="step-1-heading"
+            className="text-sm font-semibold tracking-wide text-slate-900 uppercase dark:text-slate-100"
+          >
+            Bước 1 · Chọn cấu trúc kỳ thi
+          </h2>
         </div>
 
         <div
@@ -491,28 +453,6 @@ export function UploadScreen({
                 )}
               </span>
             </div>
-
-            <div className="mt-3.5 flex flex-wrap gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-lg bg-blue-100/80 px-2.5 py-1 font-mono text-xs font-semibold text-blue-800 dark:bg-blue-950/80 dark:text-blue-300">
-                <Lock className="h-3 w-3" aria-hidden="true" />
-                {thptSummary.durationMinutes} phút cố định
-              </span>
-              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                {thptSummary.questionCount} câu · 3 Phần
-              </span>
-              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                Thang 10,00đ
-              </span>
-            </div>
-
-            <ul className="mt-3.5 space-y-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              {thptSummary.formatHighlights.map((line) => (
-                <li key={line} className="flex items-start gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600 dark:bg-blue-400" />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
           </button>
 
           {/* TSA Card */}
@@ -559,28 +499,6 @@ export function UploadScreen({
                 )}
               </span>
             </div>
-
-            <div className="mt-3.5 flex flex-wrap gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-lg bg-teal-100/80 px-2.5 py-1 font-mono text-xs font-semibold text-teal-800 dark:bg-teal-950/80 dark:text-teal-300">
-                <Lock className="h-3 w-3" aria-hidden="true" />
-                {tsaSummary.durationMinutes} phút cố định
-              </span>
-              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                {tsaSummary.questionCount} câu chuẩn thật
-              </span>
-              <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-                Thang 40,00đ · 1,00đ/câu
-              </span>
-            </div>
-
-            <ul className="mt-3.5 space-y-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              {tsaSummary.formatHighlights.map((line) => (
-                <li key={line} className="flex items-start gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-teal-600 dark:bg-teal-400" />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
           </button>
         </div>
       </section>
@@ -631,8 +549,8 @@ export function UploadScreen({
                 <p className="mt-0.5 text-xs opacity-80">
                   Đã tự động chọn cấu trúc{' '}
                   {detectionResult.detectedType === 'tsa'
-                    ? 'TSA — Tư duy Toán học (60 phút)'
-                    : 'THPT Quốc gia 2025 (90 phút)'}
+                    ? 'TSA — Tư duy Toán học'
+                    : 'THPT Quốc gia 2025'}
                   . Bạn vẫn có thể đổi thủ công ở Bước 1 nếu muốn.
                 </p>
               </div>
@@ -677,152 +595,12 @@ export function UploadScreen({
         </div>
       </section>
 
-      {/* STEP 3: Locked Real-Exam Timer & Structure Preview */}
+      {/* STEP 3: Launch Actions */}
       <section
-        aria-labelledby="step-3-heading"
+        aria-label="Bắt đầu làm bài"
         className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
       >
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2
-              id="step-3-heading"
-              className="flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-900 uppercase dark:text-slate-100"
-            >
-              <Lock
-                className={`h-4 w-4 ${
-                  isTsa
-                    ? 'text-teal-700 dark:text-teal-400'
-                    : 'text-blue-700 dark:text-blue-400'
-                }`}
-                aria-hidden="true"
-              />
-              Bước 3 · Quy chế thời gian cố định
-            </h2>
-
-            {/* Locked timer callout (replaces old 45/60/90 selector) */}
-            <div
-              className={`mt-3 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 ${
-                isTsa
-                  ? 'border-teal-200 bg-teal-50/70 dark:border-teal-800/80 dark:bg-teal-950/35'
-                  : 'border-blue-200 bg-blue-50/70 dark:border-blue-800/80 dark:bg-blue-950/35'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Clock
-                  className={`h-5 w-5 ${
-                    isTsa
-                      ? 'text-teal-700 dark:text-teal-400'
-                      : 'text-blue-700 dark:text-blue-400'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span
-                  className={`font-mono text-lg font-bold ${
-                    isTsa
-                      ? 'text-teal-900 dark:text-teal-200'
-                      : 'text-blue-900 dark:text-blue-200'
-                  }`}
-                >
-                  {exam.meta.durationMinutes} phút cố định
-                </span>
-              </div>
-              <span className="text-xs text-slate-600 dark:text-slate-300">
-                Theo quy chế thật của{' '}
-                <strong className="font-semibold text-slate-800 dark:text-slate-100">
-                  {exam.meta.organization}
-                </strong>{' '}
-                — không thể chỉnh thời gian hay tạm dừng, tự động nộp bài khi về{' '}
-                <span className="font-mono font-semibold">00:00</span>.
-              </span>
-            </div>
-          </div>
-
-          {/* Overview chips */}
-          <div className="flex shrink-0 flex-col lg:items-end">
-            <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-              Tổng quan đề đang chọn
-            </span>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                {exam.questions.length} câu hỏi
-              </span>
-              <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                {isTsa ? `${tsaFormatCards.length} dạng TSA` : '3 Phần THPT'}
-              </span>
-              <span
-                className={`inline-flex items-center rounded-lg border px-3 py-1.5 font-mono text-xs font-semibold ${
-                  isTsa
-                    ? 'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
-                    : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300'
-                }`}
-              >
-                Thang {exam.meta.totalPoints.toFixed(1)} điểm
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Dynamic Structure Breakdown: 3 THPT Parts vs 5 TSA Question Formats */}
-        {!isTsa ? (
-          <div className="mt-5 grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-5 sm:grid-cols-3 dark:border-slate-800">
-            {exam.parts.map((part) => {
-              const count = exam.questions.filter(
-                (q) => q.part === part.part,
-              ).length;
-              return (
-                <div
-                  key={part.part}
-                  className="rounded-xl border border-slate-100 bg-slate-50/80 p-3.5 dark:border-slate-800/80 dark:bg-slate-950/60"
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-blue-700 dark:text-blue-400">
-                    <span>Phần {part.roman}</span>
-                    <span className="font-mono">
-                      {count} câu · {part.maxPoints.toFixed(2)}đ
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs font-semibold text-slate-800 dark:text-slate-100">
-                    {part.shortTitle}
-                  </p>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    {part.scoringRule}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div
-            className={`mt-5 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-5 dark:border-slate-800 ${
-              tsaFormatCards.length >= 5
-                ? 'sm:grid-cols-3 lg:grid-cols-5'
-                : 'sm:grid-cols-2 lg:grid-cols-4'
-            }`}
-          >
-            {tsaFormatCards.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.type}
-                  className="rounded-xl border border-slate-100 bg-slate-50/80 p-3 dark:border-slate-800/80 dark:bg-slate-950/60"
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-700 dark:text-teal-400">
-                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span className="font-mono">{item.count} câu</span>
-                  </div>
-                  <p className="mt-1 text-xs font-semibold text-slate-800 dark:text-slate-100">
-                    {item.label}
-                  </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                    {item.points.toFixed(1)}đ · All-or-Nothing
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Primary & Secondary CTAs */}
-        <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <button
               type="button"
@@ -837,7 +615,7 @@ export function UploadScreen({
               }`}
             >
               <Play className="h-4 w-4" aria-hidden="true" />
-              Bắt đầu làm bài ({exam.meta.durationMinutes} phút)
+              Bắt đầu làm bài
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
 

@@ -110,7 +110,7 @@ export function Header({
                       : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300'
                   }`}
                 >
-                  {isTsa ? 'TSA HUST · 60p' : 'THPT 2025 · 90p'}
+                  {isTsa ? 'TSA HUST' : 'THPT 2025'}
                 </span>
               )}
             </div>

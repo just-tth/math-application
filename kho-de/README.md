@@ -6,11 +6,11 @@ Thư mục lưu trữ toàn bộ ngân hàng đề luyện thi Toán của **Mat
 
 - `kho-de/toan-thpt/`: **Toán THPT Quốc gia (Bộ GD&ĐT 2025–2026)**
   - Quy chuẩn: `22 câu / 90 phút cố định / Thang 10,00 điểm` (3 Phần: 12 ABCD · 4 Đúng/Sai 4 ý bậc thang · 6 Trả lời ngắn).
-  - Hiện đã số hóa hoàn chỉnh kèm hình vẽ SVG & lời giải KaTeX: **Đề 01 → Đề 05** (110 câu).
+  - Hiện đã số hóa hoàn chỉnh kèm hình vẽ SVG & lời giải KaTeX: **Đề 01 → Đề 08** (176 câu).
   - `catalog.json`: danh mục đầy đủ **50 bộ đề** (`De_THPT_01.pdf` → `De_THPT_50.pdf`).
 - `kho-de/toan-tsa-hust/`: **Toán TSA — Tư duy Toán học (ĐHBK Hà Nội / HUST 2026)**
   - Quy chuẩn: `40 câu / 60 phút cố định / Thang 40,00 điểm` (1,00đ/câu, All-or-Nothing; đủ các dạng thi máy: ABCD, Chọn nhiều đáp án, Đúng/Sai 2–4 ý, Điền đáp số 1–2 ô, Kéo thả ô trống).
-  - Hiện đã số hóa hoàn chỉnh kèm hình vẽ SVG & lời giải KaTeX: **Đề 01 → Đề 05** (200 câu).
+  - Hiện đã số hóa hoàn chỉnh kèm hình vẽ SVG & lời giải KaTeX: **Đề 01 → Đề 08** (320 câu).
   - `catalog.json`: danh mục đầy đủ **50 bộ đề** (`De_TSA_01.pdf` → `De_TSA_50.pdf`).
 
 ## Cách mở rộng thêm đề
