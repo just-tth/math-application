@@ -5,6 +5,7 @@ import {
   PRACTICE_HISTORY_STORAGE_KEY,
   clearPracticeHistory,
   computePracticeStats,
+  getPracticeStorageKey,
   loadPracticeHistory,
   recordPracticeAttempt,
 } from './practiceStorage';
@@ -175,5 +176,55 @@ describe('practiceStorage', () => {
       avgTsaScore: 36,
       totalAttempts: 4,
     });
+  });
+
+  it('isolates practice history per scopeId while keeping zero-arg compatibility', () => {
+    expect(getPracticeStorageKey()).toBe(PRACTICE_HISTORY_STORAGE_KEY);
+    expect(getPracticeStorageKey('   ')).toBe(PRACTICE_HISTORY_STORAGE_KEY);
+    expect(getPracticeStorageKey('guest')).toBe(
+      `${PRACTICE_HISTORY_STORAGE_KEY}:guest`,
+    );
+    expect(getPracticeStorageKey('user:u1')).toBe(
+      `${PRACTICE_HISTORY_STORAGE_KEY}:user:u1`,
+    );
+
+    const guestHistory = recordPracticeAttempt(
+      {},
+      {
+        examId: THPT_EXAM.meta.id,
+        examType: 'thpt',
+        earned: 6.5,
+        max: 10,
+        elapsedSeconds: 1800,
+        answeredCount: 15,
+        totalQuestions: 22,
+        completedAt: '2027-01-01T08:00:00.000Z',
+      },
+      'guest',
+    );
+
+    const u1History = recordPracticeAttempt(
+      {},
+      {
+        examId: THPT_EXAM.meta.id,
+        examType: 'thpt',
+        earned: 9.25,
+        max: 10,
+        elapsedSeconds: 2100,
+        answeredCount: 22,
+        totalQuestions: 22,
+        completedAt: '2027-01-01T09:00:00.000Z',
+      },
+      'user:u1',
+    );
+
+    expect(loadPracticeHistory('guest')).toEqual(guestHistory);
+    expect(loadPracticeHistory('user:u1')).toEqual(u1History);
+    expect(loadPracticeHistory('user:u2')).toEqual({});
+    expect(loadPracticeHistory()).toEqual({});
+
+    clearPracticeHistory('user:u1');
+    expect(loadPracticeHistory('user:u1')).toEqual({});
+    expect(loadPracticeHistory('guest')).toEqual(guestHistory);
   });
 });

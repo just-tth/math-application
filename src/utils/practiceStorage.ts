@@ -8,6 +8,13 @@ import { roundScore } from './grading';
 
 export const PRACTICE_HISTORY_STORAGE_KEY = 'mathexam-practice-history-v1';
 
+export function getPracticeStorageKey(scopeId?: string): string {
+  const normalized = scopeId?.trim();
+  return normalized
+    ? `${PRACTICE_HISTORY_STORAGE_KEY}:${normalized}`
+    : PRACTICE_HISTORY_STORAGE_KEY;
+}
+
 export interface PracticeStats {
   completedThptCount: number;
   totalThptCount: number;
@@ -51,12 +58,12 @@ function isValidHistoryEntry(value: unknown): value is PracticeExamHistoryEntry 
 /**
  * Loads the persisted Practice Hub attempt history safely from localStorage.
  */
-export function loadPracticeHistory(): PracticeHistoryMap {
+export function loadPracticeHistory(scopeId?: string): PracticeHistoryMap {
   const storage = getStorage();
   if (!storage) return {};
 
   try {
-    const raw = storage.getItem(PRACTICE_HISTORY_STORAGE_KEY);
+    const raw = storage.getItem(getPracticeStorageKey(scopeId));
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -87,11 +94,14 @@ export function loadPracticeHistory(): PracticeHistoryMap {
 /**
  * Saves the Practice Hub history map safely to localStorage.
  */
-export function savePracticeHistory(history: PracticeHistoryMap): void {
+export function savePracticeHistory(
+  history: PracticeHistoryMap,
+  scopeId?: string,
+): void {
   const storage = getStorage();
   if (!storage) return;
   try {
-    storage.setItem(PRACTICE_HISTORY_STORAGE_KEY, JSON.stringify(history));
+    storage.setItem(getPracticeStorageKey(scopeId), JSON.stringify(history));
   } catch {
     // Ignore quota or private-mode storage errors
   }
@@ -103,6 +113,7 @@ export function savePracticeHistory(history: PracticeHistoryMap): void {
 export function recordPracticeAttempt(
   history: PracticeHistoryMap,
   attempt: PracticeAttemptRecord,
+  scopeId?: string,
 ): PracticeHistoryMap {
   const prev = history[attempt.examId];
   const earned = roundScore(attempt.earned);
@@ -122,18 +133,18 @@ export function recordPracticeAttempt(
     [attempt.examId]: nextEntry,
   };
 
-  savePracticeHistory(next);
+  savePracticeHistory(next, scopeId);
   return next;
 }
 
 /**
  * Clears all persisted Practice Hub history safely.
  */
-export function clearPracticeHistory(): void {
+export function clearPracticeHistory(scopeId?: string): void {
   const storage = getStorage();
   if (!storage) return;
   try {
-    storage.removeItem(PRACTICE_HISTORY_STORAGE_KEY);
+    storage.removeItem(getPracticeStorageKey(scopeId));
   } catch {
     // Ignore storage restrictions
   }

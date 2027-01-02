@@ -4,16 +4,20 @@ import {
   Cpu,
   GraduationCap,
   Hash,
+  Home,
   Library,
+  Lock,
   Moon,
   NotebookPen,
   Search,
+  ShieldCheck,
   Sun,
   Upload,
   X,
 } from 'lucide-react';
 import { getMinimalExamTitle, getMinimalSetLabel } from '../data/exams';
 import type { Exam, ExamType } from '../types/exam';
+import type { AppScreen } from './Header';
 
 interface CommandItem {
   id: string;
@@ -25,13 +29,18 @@ interface CommandItem {
   onSelect: () => void;
 }
 
-interface CommandPaletteProps {
+export interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
   theme: 'light' | 'dark';
-  screen: 'upload' | 'practice' | 'exam' | 'review';
+  screen: AppScreen;
   activeExam: Exam;
   allBankExams: Exam[];
+  isAuthenticated: boolean;
+  isTeacher: boolean;
+  onOpenAuth: (reason?: string) => void;
+  onNavigateHome: () => void;
+  onNavigateAdmin: () => void;
   onSwitchWorkspace: (target: 'upload' | 'practice', track?: ExamType) => void;
   onLaunchBankExam: (exam: Exam) => void;
   onJumpToQuestion: (questionNumber: number) => void;
@@ -46,6 +55,11 @@ export function CommandPalette({
   screen,
   activeExam,
   allBankExams,
+  isAuthenticated,
+  isTeacher,
+  onOpenAuth,
+  onNavigateHome,
+  onNavigateAdmin,
   onSwitchWorkspace,
   onLaunchBankExam,
   onJumpToQuestion,
@@ -84,6 +98,14 @@ export function CommandPalette({
 
     list.push(
       {
+        id: 'nav-home',
+        group: 'Điều hướng',
+        title: 'Trang chủ',
+        keywords: 'trang chu home gioi thieu giao vien',
+        icon: <Home className="h-4 w-4 text-slate-600 dark:text-slate-300" aria-hidden="true" />,
+        onSelect: onNavigateHome,
+      },
+      {
         id: 'nav-practice-thpt',
         group: 'Điều hướng',
         title: 'Phòng luyện THPT',
@@ -99,45 +121,72 @@ export function CommandPalette({
         icon: <Cpu className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />,
         onSelect: () => onSwitchWorkspace('practice', 'tsa'),
       },
-      {
+    );
+
+    if (isTeacher) {
+      list.push({
+        id: 'nav-admin',
+        group: 'Điều hướng',
+        title: 'Quản lý lớp',
+        keywords: 'quan ly lop duyet tai khoan ma moi admin giao vien',
+        icon: <ShieldCheck className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />,
+        onSelect: onNavigateAdmin,
+      });
+    }
+
+    if (isAuthenticated) {
+      list.push({
         id: 'nav-upload',
         group: 'Điều hướng',
         title: 'Nạp đề từ file',
         keywords: 'nap de upload file',
         icon: <Upload className="h-4 w-4 text-slate-600 dark:text-slate-300" aria-hidden="true" />,
         onSelect: () => onSwitchWorkspace('upload'),
-      },
-      {
-        id: 'tool-theme',
-        group: 'Công cụ',
-        title: theme === 'dark' ? 'Giao diện Sáng' : 'Giao diện Tối',
-        keywords: 'theme sang toi dark light mode giao dien',
-        icon:
-          theme === 'dark' ? (
-            <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
-          ) : (
-            <Moon className="h-4 w-4 text-slate-600" aria-hidden="true" />
-          ),
-        onSelect: onToggleTheme,
-      },
-    );
+      });
+    }
+
+    list.push({
+      id: 'tool-theme',
+      group: 'Công cụ',
+      title: theme === 'dark' ? 'Giao diện Sáng' : 'Giao diện Tối',
+      keywords: 'theme sang toi dark light mode giao dien',
+      icon:
+        theme === 'dark' ? (
+          <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+        ) : (
+          <Moon className="h-4 w-4 text-slate-600" aria-hidden="true" />
+        ),
+      onSelect: onToggleTheme,
+    });
 
     for (const exam of allBankExams) {
       const isTsa = exam.meta.examType === 'tsa';
       const setLabel = getMinimalSetLabel(exam);
       const minimalTitle = getMinimalExamTitle(exam);
       const setNum = exam.meta.setNumber ?? 1;
+      const isLocked = !isAuthenticated && setNum !== 1;
       list.push({
         id: `exam-${exam.meta.id}`,
         group: isTsa ? 'Phòng luyện TSA' : 'Phòng luyện THPT',
         title: minimalTitle,
+        subtitle: isLocked ? 'Đã khóa · Đăng nhập để mở' : undefined,
         keywords: `${minimalTitle} ${setLabel} ${exam.meta.examType} de ${setNum} đề ${setNum}`,
-        icon: isTsa ? (
+        icon: isLocked ? (
+          <Lock className="h-4 w-4 text-slate-400" aria-hidden="true" />
+        ) : isTsa ? (
           <Library className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />
         ) : (
           <Library className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
         ),
-        onSelect: () => onLaunchBankExam(exam),
+        onSelect: () => {
+          if (isLocked) {
+            onOpenAuth(
+              `Đăng nhập tài khoản đã duyệt để mở ${setLabel}.`,
+            );
+            return;
+          }
+          onLaunchBankExam(exam);
+        },
       });
     }
 
@@ -145,9 +194,14 @@ export function CommandPalette({
   }, [
     activeExam,
     allBankExams,
+    isAuthenticated,
     isInExam,
+    isTeacher,
     onJumpToQuestion,
     onLaunchBankExam,
+    onNavigateAdmin,
+    onNavigateHome,
+    onOpenAuth,
     onSwitchWorkspace,
     onToggleScratchpad,
     onToggleTheme,

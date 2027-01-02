@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 import {
   ALL_BANK_EXAMS,
   EXAMS_BY_TYPE,
   SAMPLE_FILES_BY_TYPE,
   getMinimalExamTitle,
+  getMinimalSetLabel,
 } from './data/exams';
+import type { PublicUser } from './types/auth';
 import type {
   EliminatedOptionsMap,
   Exam,
@@ -43,9 +46,12 @@ import {
   loadPracticeHistory,
   recordPracticeAttempt,
 } from './utils/practiceStorage';
-import { Header } from './components/Header';
+import { Header, type AppScreen } from './components/Header';
+import { HomeScreen } from './components/HomeScreen';
 import { UploadScreen } from './components/UploadScreen';
 import { PracticeHubScreen } from './components/PracticeHubScreen';
+import { TeacherAdminScreen } from './components/TeacherAdminScreen';
+import { AuthModal } from './components/AuthModal';
 import { ExamSidebar } from './components/ExamSidebar';
 import { ExamToolbar } from './components/ExamToolbar';
 import { ScratchpadPanel } from './components/ScratchpadPanel';
@@ -60,7 +66,7 @@ import { TrueFalseCard } from './components/questions/TrueFalseCard';
 import { ShortAnswerCard } from './components/questions/ShortAnswerCard';
 import { DragDropCard } from './components/questions/DragDropCard';
 
-type Screen = 'upload' | 'practice' | 'exam' | 'review';
+type Screen = AppScreen;
 type ExamOrigin = 'upload' | 'practice';
 type ActiveFilter = 'all' | `part:${ExamPartNumber}`;
 
@@ -74,7 +80,7 @@ function getInitialTheme(): 'light' | 'dark' {
 }
 
 function parseRoute(pathname: string): {
-  screen: 'upload' | 'practice';
+  screen: 'home' | 'practice' | 'upload' | 'admin';
   track?: ExamType;
 } {
   const normalized = pathname.replace(/\/+$/, '').toLowerCase() || '/';
@@ -85,9 +91,15 @@ function parseRoute(pathname: string): {
     return { screen: 'practice', track: 'thpt' };
   }
   if (normalized === '/phong-luyen-thi') {
-    return { screen: 'practice' };
+    return { screen: 'practice', track: 'thpt' };
   }
-  return { screen: 'upload' };
+  if (normalized === '/nap-de') {
+    return { screen: 'upload' };
+  }
+  if (normalized === '/quan-ly-lop') {
+    return { screen: 'admin' };
+  }
+  return { screen: 'home' };
 }
 
 function pushRoute(path: string) {
@@ -97,12 +109,25 @@ function pushRoute(path: string) {
   }
 }
 
-export default function App() {
+function replaceRoute(path: string) {
+  if (typeof window === 'undefined') return;
+  if (window.location.pathname !== path) {
+    window.history.replaceState({}, '', path);
+  }
+}
+
+function AppContent() {
+  const { currentUser, isAuthReady, isAuthenticated, isTeacher, logout } =
+    useAuth();
+
   const initialRoute = useMemo(
     () =>
       parseRoute(typeof window !== 'undefined' ? window.location.pathname : '/'),
     [],
   );
+
+  const practiceScopeId =
+    isAuthenticated && currentUser ? `user:${currentUser.id}` : 'guest';
 
   const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
   const [screen, setScreen] = useState<Screen>(initialRoute.screen);
@@ -110,10 +135,19 @@ export default function App() {
   const [practiceTrack, setPracticeTrack] = useState<ExamType>(
     initialRoute.track ?? 'thpt',
   );
-  const [examOrigin, setExamOrigin] = useState<ExamOrigin>('upload');
+  const [examOrigin, setExamOrigin] = useState<ExamOrigin>('practice');
   const [activeExam, setActiveExam] = useState<Exam>(EXAMS_BY_TYPE.thpt);
   const [practiceHistory, setPracticeHistory] = useState<PracticeHistoryMap>(
-    () => loadPracticeHistory(),
+    () => loadPracticeHistory(practiceScopeId),
+  );
+
+  // Auth modal state
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [authModalTab, setAuthModalTab] = useState<'login' | 'register'>(
+    'login',
+  );
+  const [authModalPrompt, setAuthModalPrompt] = useState<string | undefined>(
+    undefined,
   );
 
   // Upload screen file states
@@ -194,6 +228,20 @@ export default function App() {
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  const openAuthModal = useCallback(
+    (tab: 'login' | 'register' = 'login', prompt?: string) => {
+      setAuthModalTab(tab);
+      setAuthModalPrompt(prompt);
+      setIsAuthModalOpen(true);
+    },
+    [],
+  );
+
+  // Reload per-account practice history whenever account scope changes
+  useEffect(() => {
+    setPracticeHistory(loadPracticeHistory(practiceScopeId));
+  }, [practiceScopeId]);
+
   // Global Ctrl+K / Cmd+K Command Palette shortcut
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -206,6 +254,49 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Route guard once auth state is hydrated
+  useEffect(() => {
+    if (!isAuthReady) return;
+
+    if (screen === 'upload' && !isAuthenticated) {
+      replaceRoute('/');
+      setScreen('home');
+      openAuthModal(
+        'login',
+        'Vui lòng đăng nhập tài khoản đã duyệt để sử dụng Nạp đề.',
+      );
+      pushToast('Vui lòng đăng nhập để truy cập Nạp đề.', 'info');
+      return;
+    }
+
+    if (screen === 'admin' && !isTeacher) {
+      if (!isAuthenticated) {
+        replaceRoute('/');
+        setScreen('home');
+        openAuthModal(
+          'login',
+          'Vui lòng đăng nhập tài khoản giáo viên để quản lý lớp.',
+        );
+        pushToast('Chỉ giáo viên mới có quyền truy cập Quản lý lớp.', 'info');
+      } else {
+        replaceRoute(`/phong-luyen-thi/${practiceTrack}`);
+        setScreen('practice');
+        pushToast(
+          'Khu vực Quản lý lớp chỉ dành riêng cho giáo viên.',
+          'info',
+        );
+      }
+    }
+  }, [
+    isAuthReady,
+    isAuthenticated,
+    isTeacher,
+    openAuthModal,
+    practiceTrack,
+    pushToast,
+    screen,
+  ]);
+
   // Browser Back / Forward History API synchronization
   useEffect(() => {
     const handlePopState = () => {
@@ -213,28 +304,120 @@ export default function App() {
       setIsSubmitModalOpen(false);
       setIsLeaveModalOpen(false);
       setIsScratchpadOpen(false);
+
+      if (isAuthReady) {
+        if (next.screen === 'upload' && !isAuthenticated) {
+          replaceRoute('/');
+          setScreen('home');
+          openAuthModal(
+            'login',
+            'Vui lòng đăng nhập tài khoản đã duyệt để sử dụng Nạp đề.',
+          );
+          pushToast('Vui lòng đăng nhập để truy cập Nạp đề.', 'info');
+          return;
+        }
+        if (next.screen === 'admin' && !isTeacher) {
+          if (!isAuthenticated) {
+            replaceRoute('/');
+            setScreen('home');
+            openAuthModal(
+              'login',
+              'Vui lòng đăng nhập tài khoản giáo viên để quản lý lớp.',
+            );
+            pushToast(
+              'Chỉ giáo viên mới có quyền truy cập Quản lý lớp.',
+              'info',
+            );
+          } else {
+            replaceRoute(`/phong-luyen-thi/${practiceTrack}`);
+            setScreen('practice');
+            pushToast(
+              'Khu vực Quản lý lớp chỉ dành riêng cho giáo viên.',
+              'info',
+            );
+          }
+          return;
+        }
+      }
+
       if (next.screen === 'practice') {
         if (next.track) setPracticeTrack(next.track);
         setScreen('practice');
-      } else {
+      } else if (next.screen === 'upload') {
         setScreen('upload');
+      } else if (next.screen === 'admin') {
+        setScreen('admin');
+      } else {
+        setScreen('home');
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [
+    isAuthReady,
+    isAuthenticated,
+    isTeacher,
+    openAuthModal,
+    practiceTrack,
+    pushToast,
+  ]);
 
   // Workspace navigation helpers
+  const handleOpenHome = useCallback(() => {
+    setIsSubmitModalOpen(false);
+    setIsLeaveModalOpen(false);
+    setIsScratchpadOpen(false);
+    setScreen('home');
+    pushRoute('/');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const handleOpenUploadWeb = useCallback(() => {
+    if (!isAuthenticated) {
+      replaceRoute('/');
+      setScreen('home');
+      openAuthModal(
+        'login',
+        'Vui lòng đăng nhập tài khoản đã duyệt để sử dụng Nạp đề.',
+      );
+      pushToast('Vui lòng đăng nhập để truy cập Nạp đề.', 'info');
+      return;
+    }
     setIsSubmitModalOpen(false);
     setIsLeaveModalOpen(false);
     setIsScratchpadOpen(false);
     setScreen('upload');
-    pushRoute('/');
+    pushRoute('/nap-de');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  }, [isAuthenticated, openAuthModal, pushToast]);
+
+  const handleOpenAdmin = useCallback(() => {
+    if (!isTeacher) {
+      if (!isAuthenticated) {
+        replaceRoute('/');
+        setScreen('home');
+        openAuthModal(
+          'login',
+          'Vui lòng đăng nhập tài khoản giáo viên để quản lý lớp.',
+        );
+        pushToast('Chỉ giáo viên mới có quyền truy cập Quản lý lớp.', 'info');
+      } else {
+        pushToast(
+          'Khu vực Quản lý lớp chỉ dành riêng cho giáo viên.',
+          'info',
+        );
+      }
+      return;
+    }
+    setIsSubmitModalOpen(false);
+    setIsLeaveModalOpen(false);
+    setIsScratchpadOpen(false);
+    setScreen('admin');
+    pushRoute('/quan-ly-lop');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [isAuthenticated, isTeacher, openAuthModal, pushToast]);
 
   const handleOpenPracticeHub = useCallback(
     (targetTrack?: ExamType) => {
@@ -256,15 +439,35 @@ export default function App() {
   }, []);
 
   const handleSwitchWorkspace = useCallback(
-    (target: 'upload' | 'practice') => {
+    (target: 'upload' | 'practice', track?: ExamType) => {
       if (target === 'practice') {
-        handleOpenPracticeHub();
+        handleOpenPracticeHub(track);
       } else {
         handleOpenUploadWeb();
       }
     },
     [handleOpenPracticeHub, handleOpenUploadWeb],
   );
+
+  const handleAuthSuccess = useCallback(
+    (user: PublicUser) => {
+      setIsAuthModalOpen(false);
+      setAuthModalPrompt(undefined);
+      pushToast(`Chào mừng ${user.fullName}!`, 'success');
+      const targetTrack = screen === 'practice' ? practiceTrack : 'thpt';
+      handleOpenPracticeHub(targetTrack);
+    },
+    [handleOpenPracticeHub, practiceTrack, pushToast, screen],
+  );
+
+  const handleLogout = useCallback(async () => {
+    await logout();
+    if (screen === 'upload' || screen === 'admin') {
+      setScreen('home');
+      replaceRoute('/');
+    }
+    pushToast('Đã đăng xuất khỏi tài khoản.', 'info');
+  }, [logout, pushToast, screen]);
 
   // Persist theme & toggle `.dark` on <html>
   const handleToggleTheme = useCallback(() => {
@@ -370,16 +573,20 @@ export default function App() {
 
       if (examOrigin === 'practice') {
         setPracticeHistory((prev) =>
-          recordPracticeAttempt(prev, {
-            examId: activeExam.meta.id,
-            examType: activeExam.meta.examType,
-            earned: result.totalEarned,
-            max: result.totalMax,
-            elapsedSeconds: spent,
-            answeredCount: result.answeredCount,
-            totalQuestions: result.totalQuestions,
-            completedAt: new Date().toISOString(),
-          }),
+          recordPracticeAttempt(
+            prev,
+            {
+              examId: activeExam.meta.id,
+              examType: activeExam.meta.examType,
+              earned: result.totalEarned,
+              max: result.totalMax,
+              elapsedSeconds: spent,
+              answeredCount: result.answeredCount,
+              totalQuestions: result.totalQuestions,
+              completedAt: new Date().toISOString(),
+            },
+            practiceScopeId,
+          ),
         );
         pushToast(
           `Đã lưu điểm ${result.totalEarned.toFixed(2)}/${result.totalMax.toFixed(2)} vào lịch sử Kho Đề`,
@@ -389,7 +596,7 @@ export default function App() {
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [activeExam, answers, examOrigin, pushToast, secondsLeft],
+    [activeExam, answers, examOrigin, practiceScopeId, pushToast, secondsLeft],
   );
 
   // Live countdown timer during exam (locked duration, no pause)
@@ -438,6 +645,16 @@ export default function App() {
   );
 
   const handleStartExamFromUpload = () => {
+    if (!isAuthenticated) {
+      replaceRoute('/');
+      setScreen('home');
+      openAuthModal(
+        'login',
+        'Vui lòng đăng nhập tài khoản đã duyệt để sử dụng Nạp đề.',
+      );
+      pushToast('Vui lòng đăng nhập để bắt đầu đề từ mục Nạp đề.', 'info');
+      return;
+    }
     if (!examFile || !answerKeyFile) return;
     // shortcut: File upload metadata & auto-detected examType drive the interactive exam room;
     // full PDF/DOCX question parsing replaces the built-in exam datasets in the next milestone.
@@ -445,6 +662,16 @@ export default function App() {
   };
 
   const handleQuickStartDemo = () => {
+    if (!isAuthenticated) {
+      replaceRoute('/');
+      setScreen('home');
+      openAuthModal(
+        'login',
+        'Vui lòng đăng nhập tài khoản đã duyệt để sử dụng Nạp đề.',
+      );
+      pushToast('Vui lòng đăng nhập để bắt đầu đề từ mục Nạp đề.', 'info');
+      return;
+    }
     const pair = SAMPLE_FILES_BY_TYPE[uploadExamType];
     if (!examFile) setExamFile(pair.examFile);
     if (!answerKeyFile) setAnswerKeyFile(pair.answerKeyFile);
@@ -453,9 +680,18 @@ export default function App() {
 
   const handleStartPracticeExam = useCallback(
     (selectedExam: Exam) => {
+      if (!isAuthenticated && (selectedExam.meta.setNumber ?? 1) !== 1) {
+        const setLabel = getMinimalSetLabel(selectedExam);
+        openAuthModal(
+          'login',
+          `Đăng nhập tài khoản đã duyệt để mở ${setLabel}.`,
+        );
+        pushToast(`Bạn cần đăng nhập để mở ${setLabel}.`, 'info');
+        return;
+      }
       launchExamSession(selectedExam, 'practice');
     },
-    [launchExamSession],
+    [isAuthenticated, launchExamSession, openAuthModal, pushToast],
   );
 
   const handleExitToOrigin = useCallback(() => {
@@ -485,10 +721,10 @@ export default function App() {
   };
 
   const handleClearPracticeHistory = useCallback(() => {
-    clearPracticeHistory();
+    clearPracticeHistory(practiceScopeId);
     setPracticeHistory({});
     pushToast('Đã xóa lịch sử luyện thi trên trình duyệt.', 'info');
-  }, [pushToast]);
+  }, [practiceScopeId, pushToast]);
 
   // Option strikethrough helper
   const clearOptionElimination = useCallback(
@@ -979,6 +1215,14 @@ export default function App() {
     }
   };
 
+  const userRoleLabel = currentUser
+    ? currentUser.role === 'teacher'
+      ? 'Giáo viên'
+      : currentUser.className.toLowerCase().startsWith('lớp')
+        ? currentUser.className
+        : `Lớp ${currentUser.className}`
+    : undefined;
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
       <Header
@@ -988,12 +1232,42 @@ export default function App() {
         examOrigin={examOrigin}
         examType={currentExamType}
         examTitle={getMinimalExamTitle(exam)}
-        onSwitchWorkspace={handleSwitchWorkspace}
+        isAuthenticated={isAuthenticated}
+        isTeacher={isTeacher}
+        userName={currentUser?.fullName}
+        userRoleLabel={userRoleLabel}
+        onOpenHome={handleOpenHome}
+        onOpenPractice={() => handleOpenPracticeHub()}
+        onOpenUpload={handleOpenUploadWeb}
+        onOpenAdmin={handleOpenAdmin}
+        onOpenAuth={() => openAuthModal('login')}
+        onLogout={() => void handleLogout()}
         onRequestBackToOrigin={handleRequestBackToOrigin}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
       />
 
-      {screen === 'upload' ? (
+      {(screen === 'upload' && (!isAuthReady || !isAuthenticated)) ||
+      (screen === 'admin' && (!isAuthReady || !isTeacher)) ? (
+        <main className="mx-auto flex min-h-[60vh] max-w-3xl items-center justify-center px-4">
+          <div className="rounded-2xl border border-slate-200 bg-white px-6 py-4 text-sm font-medium text-slate-600 shadow-2xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+            Đang kiểm tra phiên đăng nhập...
+          </div>
+        </main>
+      ) : screen === 'home' ? (
+        <HomeScreen
+          onTryDemo={() => handleOpenPracticeHub('thpt')}
+          onOpenPractice={(track) => handleOpenPracticeHub(track)}
+          onOpenAuth={(tab) => openAuthModal(tab ?? 'login')}
+          onOpenAdmin={handleOpenAdmin}
+        />
+      ) : screen === 'admin' && isTeacher ? (
+        <TeacherAdminScreen
+          onShowToast={(title, detail) =>
+            pushToast(detail ? `${title}: ${detail}` : title, 'info')
+          }
+          onBackToPractice={() => handleOpenPracticeHub()}
+        />
+      ) : screen === 'upload' && isAuthenticated ? (
         <UploadScreen
           examType={uploadExamType}
           examFile={examFile}
@@ -1012,7 +1286,9 @@ export default function App() {
           activeTrack={practiceTrack}
           onChangeTrack={handleChangePracticeTrack}
           history={practiceHistory}
+          hasFullAccess={isAuthenticated}
           onStartExam={handleStartPracticeExam}
+          onRequestAuth={(reason) => openAuthModal('login', reason)}
           onClearHistory={handleClearPracticeHistory}
         />
       ) : (
@@ -1263,13 +1539,12 @@ export default function App() {
         screen={screen}
         activeExam={activeExam}
         allBankExams={ALL_BANK_EXAMS}
-        onSwitchWorkspace={(target, track) => {
-          if (target === 'practice') {
-            handleOpenPracticeHub(track);
-          } else {
-            handleOpenUploadWeb();
-          }
-        }}
+        isAuthenticated={isAuthenticated}
+        isTeacher={isTeacher}
+        onOpenAuth={(reason) => openAuthModal('login', reason)}
+        onNavigateHome={handleOpenHome}
+        onNavigateAdmin={handleOpenAdmin}
+        onSwitchWorkspace={handleSwitchWorkspace}
         onLaunchBankExam={handleStartPracticeExam}
         onJumpToQuestion={(num) => {
           const found = activeExam.questions.find((q) => q.number === num);
@@ -1279,7 +1554,26 @@ export default function App() {
         onToggleScratchpad={() => setIsScratchpadOpen((prev) => !prev)}
       />
 
+      <AuthModal
+        open={isAuthModalOpen}
+        initialTab={authModalTab}
+        promptMessage={authModalPrompt}
+        onClose={() => {
+          setIsAuthModalOpen(false);
+          setAuthModalPrompt(undefined);
+        }}
+        onAuthSuccess={handleAuthSuccess}
+      />
+
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }

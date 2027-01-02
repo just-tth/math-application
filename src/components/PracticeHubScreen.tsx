@@ -6,6 +6,8 @@ import {
   Clock,
   Cpu,
   GraduationCap,
+  Lock,
+  LogIn,
   RotateCcw,
   Search,
   Trash2,
@@ -22,11 +24,13 @@ import { formatClock } from './ExamSidebar';
 
 type PracticeStatusFilter = 'all' | 'todo' | 'done';
 
-interface PracticeHubScreenProps {
+export interface PracticeHubScreenProps {
   activeTrack: ExamType;
   onChangeTrack: (track: ExamType) => void;
   history: PracticeHistoryMap;
+  hasFullAccess: boolean;
   onStartExam: (exam: Exam) => void;
+  onRequestAuth: (reason?: string) => void;
   onClearHistory: () => void;
 }
 
@@ -34,7 +38,9 @@ export function PracticeHubScreen({
   activeTrack,
   onChangeTrack,
   history,
+  hasFullAccess,
   onStartExam,
+  onRequestAuth,
   onClearHistory,
 }: PracticeHubScreenProps) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -137,6 +143,33 @@ export function PracticeHubScreen({
             ))}
         </div>
       </div>
+
+      {/* Concise 1-line Guest Demo Banner */}
+      {!hasFullAccess && (
+        <div
+          role="note"
+          className="mt-4 flex flex-col justify-between gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/70 px-4 py-3 text-xs text-blue-900 sm:flex-row sm:items-center dark:border-blue-900/70 dark:bg-blue-950/35 dark:text-blue-200"
+        >
+          <div className="flex items-center gap-2 font-medium">
+            <Lock className="h-3.5 w-3.5 shrink-0 text-blue-700 dark:text-blue-400" aria-hidden="true" />
+            <span>
+              Chế độ Demo: mở khóa Đề số 01 THPT &amp; TSA. Đăng nhập để mở toàn bộ đề.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              onRequestAuth(
+                'Đăng nhập tài khoản đã duyệt để mở toàn bộ 16 đề.',
+              )
+            }
+            className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-3 text-xs font-semibold text-white transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+          >
+            <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Đăng nhập / Đăng ký</span>
+          </button>
+        </div>
+      )}
 
       {/* 2 Exam Track Tabs (THPT vs TSA) */}
       <section aria-label="Chọn phòng luyện" className="mt-5">
@@ -294,19 +327,29 @@ export function PracticeHubScreen({
             {filteredExams.map((exam) => {
               const entry = history[exam.meta.id];
               const isCompleted = Boolean(entry && entry.attempts > 0);
+              const isLocked = !hasFullAccess && (exam.meta.setNumber ?? 1) !== 1;
               const setLabel = getMinimalSetLabel(exam);
 
               return (
                 <article
                   key={exam.meta.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-slate-300 hover:shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+                  className={`flex flex-col justify-between rounded-2xl border p-4 shadow-2xs transition-all ${
+                    isLocked
+                      ? 'border-slate-200/90 bg-slate-50/70 opacity-75 dark:border-slate-800/80 dark:bg-slate-900/60'
+                      : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
+                  }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="text-base font-bold text-slate-900 dark:text-white">
                         {setLabel}
                       </h2>
-                      {isCompleted ? (
+                      {isLocked ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          <Lock className="h-3 w-3" aria-hidden="true" />
+                          Đã khóa
+                        </span>
+                      ) : isCompleted ? (
                         <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-950/60 dark:text-emerald-300">
                           <CheckCircle2
                             className="h-3 w-3"
@@ -327,7 +370,7 @@ export function PracticeHubScreen({
                   </div>
 
                   <div className="mt-4 space-y-2.5">
-                    {entry && entry.attempts > 0 && (
+                    {!isLocked && entry && entry.attempts > 0 && (
                       <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-2.5 py-1.5 text-[11px] dark:border-emerald-900/70 dark:bg-emerald-950/25">
                         <div className="flex items-center justify-between gap-2">
                           <span className="flex items-center gap-1 font-semibold text-emerald-800 dark:text-emerald-300">
@@ -345,27 +388,42 @@ export function PracticeHubScreen({
                       </div>
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => onStartExam(exam)}
-                      className={`inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-white shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
-                        isTsa
-                          ? 'bg-teal-700 hover:bg-teal-800 focus-visible:ring-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500'
-                          : 'bg-blue-700 hover:bg-blue-800 focus-visible:ring-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500'
-                      }`}
-                    >
-                      {isCompleted ? (
-                        <>
-                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                          Làm lại
-                        </>
-                      ) : (
-                        <>
-                          Làm bài
-                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </>
-                      )}
-                    </button>
+                    {isLocked ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onRequestAuth(
+                            'Đăng nhập tài khoản đã duyệt để mở toàn bộ 16 đề.',
+                          )
+                        }
+                        className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-400 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-blue-600 dark:hover:text-blue-300"
+                      >
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                        Đăng nhập để mở
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onStartExam(exam)}
+                        className={`inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-white shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
+                          isTsa
+                            ? 'bg-teal-700 hover:bg-teal-800 focus-visible:ring-teal-600 dark:bg-teal-600 dark:hover:bg-teal-500'
+                            : 'bg-blue-700 hover:bg-blue-800 focus-visible:ring-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500'
+                        }`}
+                      >
+                        {isCompleted ? (
+                          <>
+                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                            Làm lại
+                          </>
+                        ) : (
+                          <>
+                            Làm bài
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 </article>
               );
