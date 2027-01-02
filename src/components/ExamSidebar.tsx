@@ -5,10 +5,8 @@ import {
   BookOpen,
   CheckCheck,
   Clock,
-  FileText,
   Flag,
   LayoutGrid,
-  Lock,
   RotateCcw,
   Upload,
   X,
@@ -20,7 +18,6 @@ import type {
   GradingResult,
   Question,
   QuestionMarkerMap,
-  UploadedFileInfo,
   UserAnswers,
 } from '../types/exam';
 import { isQuestionAnswered, isQuestionComplete } from '../utils/grading';
@@ -39,8 +36,6 @@ interface ExamSidebarProps {
   elapsedSeconds: number;
   isReview: boolean;
   gradingResult: GradingResult | null;
-  examFile: UploadedFileInfo | null;
-  answerKeyFile: UploadedFileInfo | null;
   onJumpToQuestion: (question: Question) => void;
   onOpenSubmitModal: () => void;
   onRetryExam: () => void;
@@ -67,8 +62,6 @@ export function ExamSidebar({
   elapsedSeconds,
   isReview,
   gradingResult,
-  examFile,
-  answerKeyFile,
   onJumpToQuestion,
   onOpenSubmitModal,
   onRetryExam,
@@ -254,14 +247,12 @@ export function ExamSidebar({
 
               return (
                 <div key={part.part}>
-                  <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-                    <span>
-                      {exam.parts.length > 1
-                        ? `Phần ${part.roman} · ${part.shortTitle}`
-                        : part.shortTitle}
-                    </span>
-                    <span className="font-mono">{partQuestions.length}</span>
-                  </div>
+                  {exam.parts.length > 1 && (
+                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+                      <span>Phần {part.roman}</span>
+                      <span className="font-mono">{partQuestions.length}</span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-5 gap-1.5">
                     {partQuestions.map((q) => {
                       const marker = markers[q.id];
@@ -392,12 +383,6 @@ export function ExamSidebar({
             >
               {formatClock(isReview ? elapsedSeconds : secondsLeft)}
             </p>
-            {!isReview && (
-              <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                Thời gian quy định ({exam.meta.durationMinutes}p cố định)
-              </p>
-            )}
             {isReview && gradingResult && (
               <div className="mt-2.5 flex items-center justify-between border-t border-slate-200 pt-2 text-xs dark:border-slate-800">
                 <span className="font-medium text-slate-500 dark:text-slate-400">
@@ -419,55 +404,6 @@ export function ExamSidebar({
 
           {/* Progress & Palette Card */}
           <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            {/* Source / Uploaded files mini pill */}
-            {examOrigin === 'practice' ? (
-              <div className="mb-2.5 rounded-xl border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-                <div className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-200">
-                  <BookOpen
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      isTsa
-                        ? 'text-teal-600 dark:text-teal-400'
-                        : 'text-blue-600 dark:text-blue-400'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">
-                    {exam.meta.sessionLabel ?? exam.meta.organization}
-                    {exam.meta.code ? ` · ${exam.meta.code}` : ''}
-                  </span>
-                </div>
-                <p className="mt-0.5 truncate pl-5 text-slate-500 dark:text-slate-400">
-                  {exam.meta.sourceTag ?? 'Kho đề Phòng Luyện Thi'}
-                </p>
-              </div>
-            ) : (
-              examFile && (
-                <div className="mb-2.5 rounded-xl border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
-                  <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
-                    <FileText
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        isTsa
-                          ? 'text-teal-600 dark:text-teal-400'
-                          : 'text-blue-600 dark:text-blue-400'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate" title={examFile.name}>
-                      {examFile.name}
-                    </span>
-                  </div>
-                  {answerKeyFile && (
-                    <p
-                      className="mt-0.5 truncate pl-5 text-slate-500 dark:text-slate-400"
-                      title={answerKeyFile.name}
-                    >
-                      Đáp án: {answerKeyFile.name}
-                    </p>
-                  )}
-                </div>
-              )
-            )}
-
             {/* Progress bar */}
             <div className="mb-3">
               <div className="flex items-center justify-between text-xs">

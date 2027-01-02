@@ -12,11 +12,12 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { getMinimalExamTitle, getMinimalSetLabel } from '../data/exams';
 import type { Exam, ExamType } from '../types/exam';
 
 interface CommandItem {
   id: string;
-  group: 'Điều hướng' | 'Kho đề Toán THPT' | 'Kho đề Toán TSA' | 'Câu hỏi hiện tại' | 'Công cụ';
+  group: 'Điều hướng' | 'Phòng luyện THPT' | 'Phòng luyện TSA' | 'Câu hỏi hiện tại' | 'Công cụ';
   title: string;
   subtitle?: string;
   keywords: string;
@@ -65,8 +66,7 @@ export function CommandPalette({
         list.push({
           id: `jump-${q.id}`,
           group: 'Câu hỏi hiện tại',
-          title: `Đi tới Câu ${q.number}`,
-          subtitle: `${q.points.toFixed(2)}đ · ${activeExam.meta.code ?? activeExam.meta.id}`,
+          title: `Câu ${q.number}`,
           keywords: `cau ${q.number} câu ${q.number} q${q.number}`,
           icon: <Hash className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />,
           onSelect: () => onJumpToQuestion(q.number),
@@ -75,8 +75,7 @@ export function CommandPalette({
       list.push({
         id: 'tool-scratchpad',
         group: 'Công cụ',
-        title: 'Mở / Thu gọn Giấy nháp toán học',
-        subtitle: 'Ghi chú nháp kèm ký hiệu π, √, ∫...',
+        title: 'Giấy nháp',
         keywords: 'nhap scratchpad ghi chu giay nhap',
         icon: <NotebookPen className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />,
         onSelect: onToggleScratchpad,
@@ -87,35 +86,31 @@ export function CommandPalette({
       {
         id: 'nav-practice-thpt',
         group: 'Điều hướng',
-        title: 'Phòng Luyện Thi · Kho đề Toán THPT',
-        subtitle: 'Kho đề Toán THPT Quốc gia',
-        keywords: 'phong luyen thi kho de thpt bo gd',
+        title: 'Phòng luyện THPT',
+        keywords: 'phong luyen thi thpt',
         icon: <GraduationCap className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />,
         onSelect: () => onSwitchWorkspace('practice', 'thpt'),
       },
       {
         id: 'nav-practice-tsa',
         group: 'Điều hướng',
-        title: 'Phòng Luyện Thi · Kho đề Toán TSA HUST',
-        subtitle: 'Kho đề Tư duy Toán học ĐHBK Hà Nội',
-        keywords: 'phong luyen thi kho de tsa hust bach khoa',
+        title: 'Phòng luyện TSA',
+        keywords: 'phong luyen thi tsa',
         icon: <Cpu className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />,
         onSelect: () => onSwitchWorkspace('practice', 'tsa'),
       },
       {
         id: 'nav-upload',
         group: 'Điều hướng',
-        title: 'Web Nạp Đề Từ File (PDF / DOCX / TXT)',
-        subtitle: 'Kéo thả 2 file đề + đáp án, tự động nhận diện',
-        keywords: 'nap de upload file pdf docx',
+        title: 'Nạp đề từ file',
+        keywords: 'nap de upload file',
         icon: <Upload className="h-4 w-4 text-slate-600 dark:text-slate-300" aria-hidden="true" />,
         onSelect: () => onSwitchWorkspace('upload'),
       },
       {
         id: 'tool-theme',
         group: 'Công cụ',
-        title: theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối',
-        subtitle: 'Lưu tự động trên trình duyệt',
+        title: theme === 'dark' ? 'Giao diện Sáng' : 'Giao diện Tối',
         keywords: 'theme sang toi dark light mode giao dien',
         icon:
           theme === 'dark' ? (
@@ -129,12 +124,14 @@ export function CommandPalette({
 
     for (const exam of allBankExams) {
       const isTsa = exam.meta.examType === 'tsa';
+      const setLabel = getMinimalSetLabel(exam);
+      const minimalTitle = getMinimalExamTitle(exam);
+      const setNum = exam.meta.setNumber ?? 1;
       list.push({
         id: `exam-${exam.meta.id}`,
-        group: isTsa ? 'Kho đề Toán TSA' : 'Kho đề Toán THPT',
-        title: exam.meta.title,
-        subtitle: `${exam.meta.sessionLabel ?? exam.meta.organization} · Mã ${exam.meta.code ?? exam.meta.id}`,
-        keywords: `${exam.meta.title} ${exam.meta.code ?? ''} ${exam.meta.sessionLabel ?? ''} ${exam.meta.examType} de ${exam.meta.setNumber ?? ''}`,
+        group: isTsa ? 'Phòng luyện TSA' : 'Phòng luyện THPT',
+        title: minimalTitle,
+        keywords: `${minimalTitle} ${setLabel} ${exam.meta.examType} de ${setNum} đề ${setNum}`,
         icon: isTsa ? (
           <Library className="h-4 w-4 text-teal-600 dark:text-teal-400" aria-hidden="true" />
         ) : (
@@ -232,8 +229,8 @@ export function CommandPalette({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               isInExam
-                ? 'Gõ "Câu 12", tên đề THPT/TSA, "Giấy nháp", "Tối"...'
-                : 'Tìm nhanh đề THPT / TSA trong Kho Đề hoặc chuyển màn hình...'
+                ? 'Tìm câu hỏi, đề thi, giấy nháp...'
+                : 'Tìm đề số mấy hoặc chuyển phòng...'
             }
             className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
           />

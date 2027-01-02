@@ -71,6 +71,15 @@ export const CATALOGS_BY_TYPE: Record<ExamType, ExamCatalog> = {
 
 export const ALL_BANK_EXAMS: Exam[] = [...THPT_EXAM_BANK, ...TSA_EXAM_BANK];
 
+export function getMinimalSetLabel(exam: Exam): string {
+  return `Đề số ${String(exam.meta.setNumber ?? 1).padStart(2, '0')}`;
+}
+
+export function getMinimalExamTitle(exam: Exam): string {
+  const room = exam.meta.examType === 'tsa' ? 'Phòng luyện TSA' : 'Phòng luyện THPT';
+  return `${getMinimalSetLabel(exam)} · ${room}`;
+}
+
 const EXAM_BY_ID = new Map<string, Exam>(
   ALL_BANK_EXAMS.map((exam) => [exam.meta.id, exam]),
 );

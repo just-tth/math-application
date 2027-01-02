@@ -33,14 +33,6 @@ interface QuestionShellProps
   children: ReactNode;
 }
 
-const TYPE_LABEL: Record<Question['type'], string> = {
-  mcq: 'Trắc nghiệm ABCD',
-  multi_select: 'Chọn nhiều đáp án',
-  true_false: 'Đúng / Sai',
-  short_answer: 'Trả lời ngắn',
-  drag_drop: 'Kéo thả',
-};
-
 export function QuestionShell({
   question,
   marker,
@@ -79,11 +71,7 @@ export function QuestionShell({
 
   const renderResultBadge = () => {
     if (!isReview || !result) {
-      return (
-        <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
-          {question.points.toFixed(2)} đ
-        </span>
-      );
+      return null;
     }
 
     const scoreText = `${result.earned.toFixed(2)} / ${result.max.toFixed(2)} đ`;
@@ -130,9 +118,6 @@ export function QuestionShell({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-bold tracking-wide text-white dark:bg-slate-100 dark:text-slate-900">
             Câu {question.number}
-          </span>
-          <span className="hidden rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 sm:inline-flex dark:bg-slate-800 dark:text-slate-300">
-            {TYPE_LABEL[question.type]}
           </span>
           {renderResultBadge()}
         </div>

@@ -5,7 +5,6 @@ import {
   FileSearch,
   Library,
   RotateCcw,
-  ShieldCheck,
   TimerOff,
   Upload,
 } from 'lucide-react';
@@ -136,13 +135,6 @@ export function ResultSummary({
               / {result.totalMax.toFixed(2)} điểm
             </span>
           </div>
-
-          <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {result.scoringMode === 'tsa_all_or_nothing'
-              ? 'Quy chế TSA (HUST): Đúng toàn bộ các ý trong câu mới được tính điểm.'
-              : 'Quy chế THPT 2025 (Bộ GD&ĐT): Phần II chấm bậc thang 0,10 → 0,25 → 0,50 → 1,00đ.'}
-          </p>
           </div>
         </div>
 
